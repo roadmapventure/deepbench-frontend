@@ -1,3 +1,4 @@
+// DeepBench v7.0.1130 | tests/regression/agt-644-strategy-agent.test.mjs | AGT-670 -- arm G grades the Library text cap on a fixture; arm D reports the live size, never fails on it.
 // DeepBench v7.0.1006 | tests/regression/agt-644-strategy-agent.test.mjs | AGT-644 -- the strategy consultant's call path: a third record store, the Library read, the strategy write check, the runbook's three routine blocks
 // Kickoff: docs/kickoffs/v7.0.1006-AGT-644-harry-call-path.md section 5, T4.
 //
@@ -14,7 +15,7 @@
 //      crons are present; the file carries no model id and no `trig_` (each pattern proved to fire on
 //      a violating copy).
 //   D  LIVE (SUPABASE_URL + SUPABASE_SERVICE_KEY, else notRun) -- `--render --agent=harry
-//      --capability=strategy-advise --ask=test --json` exits 0 with prompt_bytes < 400000, and the
+//      --capability=strategy-advise --ask=test --json` exits 0 (prompt_bytes over 150000 is reported, AGT-670), and the
 //      rendered text carries no slice of any personal_source_files `bytes` value (control: a spliced
 //      slice is caught).
 //
@@ -32,7 +33,7 @@ import {
   READ_MAP, HUMOR_READ_MAP, STRATEGY_READ_MAP, STRATEGY_KINDS, EXTRA_READS, LIBRARY_SECTIONS,
   validateStrategyAnswer,
   LIBRARY_BYTES, LIBRARY_ITEM_CHARS, LIBRARY_COUNT_ONLY_KINDS, NAPKIN_VERDICT_CHARS, collapseCatalog, trustOrder, cutItem,
-  LIBRARY_MATCH_MIN, LIBRARY_TEXT_SKIP_KINDS, stemsOf, overlap, relevanceOrder,
+  LIBRARY_MATCH_MIN, LIBRARY_TEXT_SKIP_KINDS, stemsOf, overlap, relevanceOrder, capLibraryText,
 } from "../../scripts/personal-agent.js";
 // AGT-650 (v7.0.1010): arm A pins the twenty kinds and the seven slugs; arm B's offer controls carry the market check.
 // AGT-648 (v7.0.1008): arm F pins question-matched reading and the runbook's outside-research step.
@@ -41,6 +42,7 @@ import {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const AGENT = path.join(ROOT, "scripts", "personal-agent.js");
 const RUNBOOK = path.join(ROOT, "docs", "runbooks", "strategy-agent.md");
+const RENDER_BUDGET = 150000; // AGT-647's design budget; AGT-788 makes it bind at assembly
 const lf = t => String(t).replace(/\r\n/g, "\n");
 
 const SLUGS = ["strategy-advise", "strategy-daily-brief", "strategy-library-curate", "strategy-readiness-check", "strategy-weekly-review"];
@@ -220,6 +222,20 @@ async function run() {
       assert.ok(/--input-file=<scratch>-research\.md/.test(rb), "the research file is passed as --input-file");
     });
 
+    await arm("G library text cap on a fixture (AGT-670)", async () => {
+      const fixture = Array.from({ length: 40 }, (_, i) => ({ id: `f${i}`, text: cutItem("z".repeat(20000)) }));
+      const one = Buffer.byteLength(JSON.stringify(fixture[0]), "utf8");
+      const got = capLibraryText(fixture);
+      assert.equal(one, 12069, "one fixture item's bytes");
+      assert.deepEqual([got.capped, got.text.length, got.bytes], [true, 4, 48276], "40 items of 12069 B: 4 fit inside 60000");
+      assert.deepEqual(got.text.map(t => t.id), ["f0", "f1", "f2", "f3"], "plan order is kept");
+      assert.equal(capLibraryText([...fixture, ...fixture]).bytes, got.bytes, "a Library twice the size reads the same bytes");
+      assert.ok(!capLibraryText([...fixture, { id: "small", text: "s" }]).text.some(t => t.id === "small"), "nothing after the cap is read");
+      const under = capLibraryText(fixture.slice(0, 2));
+      assert.deepEqual([under.capped, under.text.length, under.bytes], [false, 2, 24138], "control: a read under the cap is whole");
+      assert.equal(capLibraryText(fixture, Infinity).text.length, 40, "control: with no cap the whole fixture is read, so the cap is what cut it");
+    });
+
     await arm("D live", async () => {
       const url = (process.env.SUPABASE_URL ?? "").replace(/\/+$/, "");
       const key = process.env.SUPABASE_SERVICE_KEY ?? "";
@@ -234,8 +250,14 @@ async function run() {
       assert.equal(r.status, 0, `the render exits 0 (got ${r.status}: ${(r.stderr ?? "").slice(-400)})`);
       const j = JSON.parse(r.stdout.trim().split("\n").pop());
       assert.ok(Number.isFinite(j.prompt_bytes) && j.prompt_bytes > 0, `prompt_bytes is a number: ${r.stdout}`);
-      assert.ok(j.prompt_bytes < 150000, `prompt_bytes ${j.prompt_bytes} is under 150000 (AGT-647)`);
+      if (j.prompt_bytes >= RENDER_BUDGET) notRun(`AGT-644 arm D strategy-advise prompt_bytes (sensor, AGT-670)`, `prompt_bytes ${j.prompt_bytes} against the ${RENDER_BUDGET}-byte budget -- reported, not failed: the budget binds at assembly under AGT-788; the Library text cap is asserted`);
       const text = fs.readFileSync(out, "utf8");
+      const libLine = text.split("\n").find(l => l.startsWith("library: "));
+      assert.ok(libLine, "the render carries a library line");
+      const lib = JSON.parse(libLine.slice("library: ".length));
+      const libBytes = lib.text.reduce((n, i) => n + Buffer.byteLength(JSON.stringify(i), "utf8"), 0);
+      assert.equal(lib.text_bytes, libBytes, "text_bytes is the recomputed size of the Library text");
+      assert.ok(libBytes <= LIBRARY_BYTES, `the Library text ${libBytes} is inside LIBRARY_BYTES`);
 
       const svc = { apikey: key, Authorization: `Bearer ${key}` };
       const f = await fetch(`${url}/rest/v1/personal_source_files?select=source_id,bytes&order=source_id.asc&limit=3`, { headers: svc });

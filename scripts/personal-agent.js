@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1130 | scripts/personal-agent.js | AGT-670 -- the Library text cap is one pure export, capLibraryText (no behaviour change), so a fixture can grade it.
 // DeepBench v7.0.1123 | scripts/personal-agent.js | AGT-810 -- a sixth record store (sales_records): SALES_READ_MAP over the sales-scan, sales-rate and sales-ask slugs (never the agency rows), each record read with its data; the scan and ask also read reminders_due (salesRemindersDue, computed: 10 and 3 days before an Interested solicitation's due date, each once); validateSalesAnswer() and writeSales() (one insert, never a DELETE or PATCH; stdout push = a new strong rating or a due reminder); --principal becomes a store flag; and --crawl[=<n>] on sales-scan (renderCrawl, the pure planCrawl, writeCrawl -- the store's only PATCH, one agency row at a time). No model call anywhere.
 // Kickoff: docs/kickoffs/v7.0.1123-AGT-810-bill-call-path.md.
 // DeepBench v7.0.1120 | scripts/personal-agent.js | AGT-805/806 -- readStoreF and writeMarketTerms exported for market-agent.js (no behaviour change here); the four pmm writer slugs (pmm-competitors, pmm-feature-signals, pmm-customer-profile, pmm-feature-benefits) join STORE_F_WRITERS.
@@ -1146,6 +1147,21 @@ async function getByIds(db, table, key, ids, select, order) {
   return out;
 }
 
+// AGT-670: the text cap, pure. Items are kept in plan order while their JSON bytes fit; the first item
+// that does not fit closes the read, so nothing after it is kept (the catalog is not this function's).
+export function capLibraryText(items, bytes = LIBRARY_BYTES) {
+  const text = [];
+  let used = 0;
+  let capped = false;
+  for (const item of items) {
+    const size = Buffer.byteLength(JSON.stringify(item), 'utf8');
+    if (capped || used + size > bytes) { capped = true; continue; }
+    used += size;
+    text.push(item);
+  }
+  return { text, bytes: used, capped };
+}
+
 async function readLibrary(db, args) {
   const grants = await db.get(`personal_source_grants?agent_id=eq.${encodeURIComponent(args.agent)}&select=kind`);
   const kinds = [...new Set(grants.map(g => g.kind).filter(Boolean))];
@@ -1193,20 +1209,15 @@ async function readLibrary(db, args) {
   const bodyIds = ids.filter(id => !bySource.has(id));
   const bodies = new Map((bodyIds.length ? await getByIds(db, 'personal_sources', 'id', bodyIds, 'id,body', 'id.asc') : []).map(r => [r.id, r.body]));
 
-  const text = [];
-  let bytes = 0;
-  let capped = false;
   const headSet = new Set(heads);
-  for (const id of ids) {
+  const items = ids.map(id => {
     let item;
     if (headSet.has(id)) item = { id, head: String(bodies.get(id) ?? (bySource.get(id) ?? []).map(s => s.body).join('\n')).slice(0, headChars) };
     else if (bySource.has(id)) item = { id, text: cutItem(bySource.get(id).map(s => (s.heading ? `## ${s.heading}\n` : '') + s.body).join('\n\n')) };
     else item = { id, text: cutItem(bodies.get(id)) };
-    const size = Buffer.byteLength(JSON.stringify(item), 'utf8');
-    if (capped || bytes + size > LIBRARY_BYTES) { capped = true; continue; }
-    bytes += size;
-    text.push(item);
-  }
+    return item;
+  });
+  const { text, bytes, capped } = capLibraryText(items);
   if (capped) console.error(`personal-agent: library text capped at ${LIBRARY_BYTES} bytes`);
   return { catalog, counts, text, text_bytes: bytes, text_capped: capped, ranked_by: search.hits.length ? search.method : 'trust' };
 }
