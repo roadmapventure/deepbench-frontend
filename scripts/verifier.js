@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1139 | scripts/verifier.js | AGT-612 -- a verdict names its not-run parts.
 // DeepBench v7.0.1128 | scripts/verifier.js | AGT-790 -- a green gate's detail leads with its pass count and not-run notice.
 // DeepBench v7.0.1127 | scripts/verifier.js | AGT-822 -- a re-graded gate line states the count of tests its CI job ran, or its absence.
 // DeepBench v7.0.1126 | scripts/verifier.js | AGT-790 -- a red gate's detail keeps both counts; the CI gate cannot take the auto-done bar.
@@ -1357,6 +1358,26 @@ export function deltaVerdictNote(delta, baselineNames) {
   return ` Regression graded on the DELTA against the ${baselineNames.length}-name baseline, not on a green suite: ${delta.standing.length} standing, ${(delta.newlyRed ?? []).length} newly red (AGT-170; AGT-304).`;
 }
 
+// AGT-612: a declared not-run part reaches the verdict's reasoning BY NAME; no gate reads it.
+export function notRunClaimsFrom(output) {
+  const seen = new Set();
+  const out = [];
+  for (const raw of String(output || "").split("\n")) {
+    const m = /^\s*\[NOT RUN\]\s+(.+?)\s+--\s+(.+)$/.exec(raw);
+    if (!m || seen.has(m[1])) continue;
+    seen.add(m[1]);
+    out.push({ part: m[1], reason: m[2].trim() });
+  }
+  return out;
+}
+export function notRunVerdictNote(claims) {
+  if (!Array.isArray(claims) || !claims.length) return "";
+  const n = claims.length;
+  const full = claims.map(c => `${c.part} -- ${c.reason}`).join("; ");
+  const body = full.length <= DETAIL_CAP ? full : claims.map(c => c.part).join("; ");
+  return ` NOT A FULL RUN: ${n} declared not-run ${n === 1 ? "part is" : "parts are"} UNVERIFIED and this verdict does not cover ${n === 1 ? "it" : "them"}: [${body}] (AGT-612).`;
+}
+
 // AGT-170's file half, kept beside the pure core rather than inline at the call site so the
 // fail-closed cases are one readable list. Returns { names, source }: `names` is null for every case
 // that is not a real baseline, and `source` SAYS WHICH -- "no --regression-baseline passed" and "the
@@ -2328,7 +2349,7 @@ export async function runGate(gate, repoRoot, env = process.env) {
   const fails = gate.key === "regression"
     ? failingTestsFrom(`${res.stdout || ""}\n${res.stderr || ""}`)
     : null;
-  return { status, fails, arms: fails ? failingArmsFrom(`${res.stdout || ""}\n${res.stderr || ""}`) : null, detail: `exit ${res.status === null ? "signal " + res.signal : res.status}${tail ? " -- " + tail.slice(0, DETAIL_CAP) : ""}` };
+  return { status, fails, notRunParts: suite ? notRunClaimsFrom(`${res.stdout || ""}\n${res.stderr || ""}`) : null, arms: fails ? failingArmsFrom(`${res.stdout || ""}\n${res.stderr || ""}`) : null, detail: `exit ${res.status === null ? "signal " + res.signal : res.status}${tail ? " -- " + tail.slice(0, DETAIL_CAP) : ""}` };
 }
 
 // ---------------------------------------------------------------------------
@@ -3897,6 +3918,7 @@ export async function gradeDelivery({ repoRoot, regressionRoot = repoRoot, cycle
   const gateDetail = {};
   const gateFails = {};
   let postArms = null;
+  let notRunParts = null;
   for (const gate of GATES) {
     // AGT-265: the regression gate waits in the one test-slot line; no slot is RED, naming the level.
     let r;
@@ -3915,6 +3937,7 @@ export async function gradeDelivery({ repoRoot, regressionRoot = repoRoot, cycle
     gateDetail[gate.key] = r.detail;
     if (r.fails) gateFails[gate.key] = r.fails;
     if (r.arms) postArms = r.arms;
+    if (r.notRunParts) notRunParts = r.notRunParts;
   }
 
   // AGT-698
@@ -3988,6 +4011,7 @@ export async function gradeDelivery({ repoRoot, regressionRoot = repoRoot, cycle
   // and no gate, it only stops `approve` from reading as a green suite. Silent ("") when the delta
   // graded nothing, so a --no-baseline=<reason> run's reasoning is byte-identical to before.
   reasoning += deltaVerdictNote(delta, baselineRead.names);
+  reasoning += notRunVerdictNote(notRunParts);
 
   return { coverage: null, notRun: suiteNotRun && restGreen ? gateDetail.regression : null, gateResults, gateDetail, gateFails, regressionAbsolute, delta, verdict, reasoning };
 }
