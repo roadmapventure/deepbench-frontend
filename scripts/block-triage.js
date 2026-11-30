@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// DeepBench v7.0.1137 | scripts/block-triage.js | AGT-497 -- a blocked delivery's red is re-run.
+// DeepBench v7.0.1142 | scripts/block-triage.js | AGT-497 -- a blocked delivery's red is re-run.
 //
 // FEATURE: AGT-497 -- THE BLOCK LOOP NAMES A TEST AND STOPS THERE, SO NO ROOT CAUSE IS EVER RECORDED.
 // Measured live 2026-11-30: 71 `delivered` tickets hold a `block` as their latest `runner_verdicts`
@@ -15,8 +15,9 @@
 // for somebody else's breakage. Red at the sha and green (or absent) at its parent is the build's
 // own diff: `own-diff`, a real block. Green at the sha when run alone is `green-alone` -- the red
 // lived in the suite run, not in the test, and the next thing to look at is the harness. A sha this
-// shallow clone cannot reach is `ship-not-run` and is reported as such, never as a pass: 52 of the
-// 71 graded shas are not in this clone (pattern:77 -- name the gap, never silently pass it).
+// clone lacks is asked of origin once, with its parent; `ship-not-run` is what is left when origin
+// lacks it too, and it is reported as such, never as a pass (pattern:77 -- name the gap, never
+// silently pass it).
 //
 // THREE RUNS PER TREE, NOT ONE, because a test that answers differently run to run is the finding
 // (`varies`); a single run would have recorded whichever answer it happened to get and called it the
@@ -195,8 +196,16 @@ export function runLeg(tree, test, runs) {
 
 // head = this tree; ship = the graded sha; base = its parent. Each scratch worktree is removed in a
 // `finally`, so a throw mid-run cannot leave a registered worktree behind for the next cycle.
-export function reproduce({ repo, test, sha, scratch, runs = 3 }) {
+// Depth 2 is the ship and its parent -- the two trees the matrix reads, and nothing else: the clone
+// is never deepened (D1).
+export function holds(repo, rev) {
+  return spawnSync("git", ["-C", repo, "cat-file", "-e", `${rev}^{commit}`]).status === 0;
+}
+export function reproduce({ repo, test, sha, scratch, runs = 3, remote = "origin" }) {
   const matrix = { head: runLeg(repo, test, runs) };
+  if (!holds(repo, `${sha}^`)) {
+    spawnSync("git", ["-C", repo, "fetch", "--quiet", "--depth=2", remote, `${sha}`], { encoding: "utf8", timeout: 120000 });
+  }
   for (const [name, rev] of [["ship", `${sha}`], ["base", `${sha}^`]]) {
     const dir = path.join(scratch, name);
     const add = spawnSync("git", ["-C", repo, "worktree", "add", "--detach", dir, rev], { encoding: "utf8" });

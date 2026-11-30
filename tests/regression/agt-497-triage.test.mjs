@@ -1,8 +1,8 @@
-// DeepBench v7.0.1137 | tests/regression/agt-497-triage.test.mjs | AGT-497
+// DeepBench v7.0.1142 | tests/regression/agt-497-triage.test.mjs | AGT-497
 // FEATURE: AGT-497 -- A BLOCKED DELIVERY'S RED IS RE-RUN. Kickoff:
 // docs/kickoffs/v7.0.1136-AGT-497-block-triage-reproduce.md §5 tasks 1-3 and §6.
 //
-// FIVE ARMS, ALL OFFLINE -- no credentials, no network, no write to working data (pattern:76):
+// SIX ARMS, ALL OFFLINE -- no credentials, no network, no write to working data (pattern:76):
 //   C1 PURE -- redNames() reads both of the suite's own red-naming shapes and NOTHING else; causes()
 //      takes ONE verdict per ticket (its latest), so a ticket blocked and later approved is not a
 //      live block. CONTROL: counting every `block` row instead of the latest answers 4, not 3.
@@ -20,16 +20,21 @@
 //      causes() files the residue as `unexplained` instead of only counting it. DISCRIMINATOR
 //      (§6.1): a build that gated only blocks naming no test loses hygiene-red [T-5]; one that
 //      still re-ran a test for a gate makes repro() calls, and a gate is read off the verdict.
+//   C6 A SHA THE CLONE LACKS IS FETCHED (v7.0.1142) -- a depth-1 clone of a three-commit fixture
+//      does not hold the ship, so reproduce() asks its remote for that one sha at depth 2 -- the
+//      ship and its parent -- before the scratch worktrees. DISCRIMINATOR (§6.1): pre-build the arm
+//      fails on import (`holds`); a build that does not fetch, or fetches at depth 1, leaves the
+//      ship and base `unreachable` instead of red and green.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { selfRun } from "./_lib/self-run.js";
 import { fingerprint } from "../../scripts/audit-ledger.js";
-import { causeFor, causes, gateFinding, gateNames, redNames, reproduce, triageFinding, triageNext } from "../../scripts/block-triage.js";
+import { causeFor, causes, gateFinding, gateNames, holds, redNames, reproduce, triageFinding, triageNext } from "../../scripts/block-triage.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const RUNREVIEW = path.join(ROOT, "scripts", "audit-run-review.js");
@@ -262,12 +267,29 @@ async function run() {
       "a.mjs now blocks three deliveries -- T-5 named it beside its gate");
   });
 
+  // --- C6: a sha this clone lacks ---------------------------------------------------------------
+  await arm("C6 a sha the clone lacks is fetched", async () => {
+    const origin = path.join(tmp, "origin");
+    fs.mkdirSync(origin);
+    git(origin, ["init", "-q"]);
+    git(origin, ["config", "uploadpack.allowAnySHA1InWant", "true"]);
+    writeTest(origin, "own.mjs", 0); commit(origin, "c1");
+    writeTest(origin, "own.mjs", 1); const ship = commit(origin, "c2");
+    writeTest(origin, "own.mjs", 0); commit(origin, "c3");
+    const far = path.join(tmp, "far");
+    git(tmp, ["clone", "-q", "--depth", "1", pathToFileURL(origin).href, far]);
+    assert.strictEqual(holds(far, ship), false, "depth 1 lacks the ship");
+    const m = reproduce({ repo: far, test: "own.mjs", sha: ship, scratch: fs.mkdtempSync(path.join(tmp, "f-")), runs: 2 });
+    assert.deepStrictEqual(m, { head: "green", ship: "red", base: "green" }, "ship and parent fetched, then run");
+    assert.strictEqual(git(far, ["worktree", "list"]).trim().split("\n").length, 1, "no worktree left");
+  });
+
   fs.rmSync(tmp, { recursive: true, force: true });
   if (failures.length) throw new Error(`${failures.length} arm(s) failed:\n  - ${failures.join("\n  - ")}`);
   console.log("[AGT-497] block triage: 3 red-naming shapes, latest verdict per ticket, 3 trees x 3 runs, "
     + "one cause filed per run with its before-image, next command on both prepare exits, "
     + "a block naming no test filed under its gate or as unexplained");
-  return ["names", "reproduce", "triage", "wired", "gates"];
+  return ["names", "reproduce", "triage", "wired", "gates", "fetch"];
 }
 
 selfRun(import.meta.url, run);
