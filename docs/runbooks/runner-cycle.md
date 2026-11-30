@@ -637,11 +637,11 @@ on is his word alone. INSERT `runner_cycles` **with the id the claim returned** 
 the connector, leaving `outcome` NULL until close (the check constraint has no in-progress
 value; found live, SES-78c).
 **Reading 0 (`SES-423`, `v7.0.532`): at this INSERT call `mcp__Claude_Code_Remote__get_session`
-(`session_id` omitted), sum the four `external_metadata.usage` fields and write
-`tokens_at_open: <sum>` into this row's `notes` — the counter is SESSION-cumulative and a chain
-runs several cycles in one session (`fd4e11f4` closed at 32,249,570 and its continuation opened
-on that counter), so step 9 charges only the growth from here. Tool
-unavailable → `tokens_at_open: unmeasured`.**
+(`session_id` omitted), save its JSON and write into this row's `notes` the line
+`node scripts/token-reading.js --open --session=<file> --trigger=<trigger>` prints (`AGT-554`;
+chains add `--predecessor-close=<n>`): the counter is SESSION-cumulative, so step 9 charges
+only growth from here. A fresh session with no `usage` opens at 0; any other miss
+prints `tokens_at_open: unmeasured (<reason>)`.**
 Every later step's evidence hangs off this row's id; "who is
 running right now" is `SELECT … FROM runner_cycles WHERE ended_at IS NULL` — and under
 parallel cycles (register B42) **multiple open rows are normal**, not a signal.
@@ -4083,10 +4083,10 @@ step 1's INSERT (`tokens_at_open`, read back from this row's `notes`, never from
 reading 1 when the Builder returns (before 7a), reading 2 here. One reading = `input_tokens +
 output_tokens + cache_read_tokens + cache_write_tokens` of `external_metadata.usage`;
 `est_tokens_dev` = reading 1 − reading 0, `est_tokens_qa` = reading 2 − reading 1 —
-DELTAS, never a session total, because the counter is SESSION-cumulative and a chain runs many
-cycles in one session (`v7.0.532`). Write `tokens_basis: get_session` in `notes`. Take each reading
-afresh (`AGT-321`): a missed reading 1 takes reading 2's value; `notes` says
-`tokens_split: unmeasured`. A missing reading NULLs each column it feeds; tool unavailable → both NULL,
+DELTAS, never a session total (`v7.0.532`). Write `tokens_basis: get_session` in `notes`. Take
+each reading afresh (`AGT-321`): a missed reading 1 takes reading 2's value; `notes` says
+`tokens_split: unmeasured`. Every NULL carries its reason:
+`node scripts/token-reading.js --close --r0=<n|unmeasured> --r1=<file|missed> --r2=<file>`; tool unavailable → both NULL,
 never a number. Why measured and not estimated: `SES-409` read **15.27M** tokens on the session that
 had been estimating **≤900,000** — the estimate was off by better than an order of magnitude, and
 every budget card downstream inherited it), plus outcome and push SHA. The briefing's budget cards
