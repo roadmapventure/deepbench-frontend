@@ -1898,13 +1898,13 @@ it. Two passes, the two-pass shape:
 `node scripts/rank-backlog.js --cycle=<this cycle's id>` prints the Prioritizer's assembled prompt
 and exits **3**; run that prompt as a `prioritizer` sub-agent on the **judgment** lane (step 6's
 lanes table, never a literal), save its JSON, then re-run with
-`node scripts/rank-backlog.js --cycle=<id> --answer=<file> --input-tokens=<the Agent tool's reported
-input> --output-tokens=<its output>`. The
+`node scripts/rank-backlog.js --cycle=<id> --answer=<file> --total-tokens=<its subagent_tokens>`
+(or the `--input-tokens=` pair, or `--tokens-unreported=<why>`). The
 Prioritizer ranks, `prioritizer-write` writes, the cycle row records — exit 0. Exit **2** is a
 refusal and NOTHING was written to the board; write the reason in `notes` and **continue to step 5
 normally** — the re-rank is bookkeeping, never this cycle's build.
 
-**The two token flags are the ONLY measurement of what this run cost (`SES-386`, `v7.0.487`).** The
+**That flag is the ONLY measurement of the run's cost; none is exit 2.** The
 sub-agent cannot report its own usage — `pz-rank-intent`'s schema carries no `input_tokens` /
 `output_tokens` — so an unreported pair stores `est_tokens_dev = NULL`, which says *unmeasured* and
 never *free*, and `tests/regression/ses-334-served-class-block.test.mjs` part (d) then DECLARES that

@@ -78,7 +78,7 @@ import { runWithCallSource } from '../lib/request-context.js';
 import { validateAgentVerdict } from './verifier.js';
 import { validate } from './prioritizer-first-run.mjs';
 // SES-386's token rule, imported rather than re-derived: an unreported pair is NULL, never 0.
-import { usageFromArgs, tokensFrom } from './rank-backlog.js';
+import { auditTokenFlags, usageFromArgs, tokensFrom } from './rank-backlog.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -392,7 +392,7 @@ async function passTwo(args) {
       path.join(HERE, 'agent-log.js'),
       `--agent=${AGENT}`, `--capability=${CAPABILITY}`, `--model=${state.model}`,
       `--ai-type=${CAPABILITY}`, `--feature=${CAPABILITY}:${INTENT}:depth0`,
-      `--input-tokens=${tokens.input ?? 0}`, `--output-tokens=${tokens.output ?? 0}`,
+      ...auditTokenFlags(tokens),
       `--trace=${trace}`,
       ...(state.cycle_id || args.cycle ? [`--cycle=${state.cycle_id || args.cycle}`] : []),
     ], { stdio: 'pipe', env: process.env });

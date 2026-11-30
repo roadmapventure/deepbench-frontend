@@ -165,7 +165,7 @@ import { fileURLToPath } from "url";
 import { assemblePrompt } from "../api/prompt/db-assembly.js";
 import { renderAssembly } from "./agent-prompt.js";
 import { validateAgentVerdict } from "./verifier.js";
-import { tokensFrom } from "./rank-backlog.js";
+import { auditTokenFlags, tokensFrom } from "./rank-backlog.js";
 // SES-385 slice 3: check 12 reads the close-out's OWN decision function rather than a second copy
 // of its rules. settle-ship.js guards its CLI at :293, so importing it runs nothing and needs no
 // credentials -- the same import-safety contract as the four above.
@@ -2010,7 +2010,7 @@ async function judgePassTwo({ argv, nightly, cycleId, answerArg, stateFile, dryR
     path.join(ROOT, "scripts", "agent-log.js"),
     `--agent=${JUDGE_AGENT}`, `--capability=${JUDGE_CAPABILITY}`, `--model=${state.model}`,
     `--ai-type=${JUDGE_CAPABILITY}`, `--feature=${JUDGE_CAPABILITY}:${JUDGE_INTENT}:depth0`,
-    `--input-tokens=${t.input ?? 0}`, `--output-tokens=${t.output ?? 0}`,
+    ...auditTokenFlags(t),
     `--cycle=${cycleId}`, "--json",
   ], { encoding: "utf8" });
   if (logged.status !== 0) {

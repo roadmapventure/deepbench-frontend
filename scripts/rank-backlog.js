@@ -1,4 +1,22 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1140 | scripts/rank-backlog.js | AGT-789 -- pass two takes ONE cost flag or exits 2
+//
+// WHY A REFUSAL AND NOT A WARNING. SES-386 (below) added the `--input-tokens=` / `--output-tokens=`
+// pair and left it OPTIONAL, with the runbook's own step 4c carrying the flags and a note saying an
+// unreported pair stores NULL. Measured live 2026-11-30 over 14 days: 30 session rows of
+// `ai_activity_log` store tokens 0/0, and 11 of the 12 shipped re-ranks in that window say
+// `tokens unreported` in their cycle notes -- because the Agent tool reports ONE total
+// (`subagent_tokens`), never the pair the step asked for. A note nobody reads is not a measurement
+// (pattern:10: after an instruction-level guard fails, go structural). So pass two now REFUSES:
+// `costDeclaration()` demands exactly one of three declarations and `COST_REFUSAL` exits 2 having
+// written nothing, BEFORE the state file is even looked for.
+//
+// A TOTAL IS NEVER SPLIT. `--total-tokens` fills `est_tokens_dev` with the one number the Agent tool
+// actually reports and sends NO token flags to `agent-log.js`, so the log row's pair stays NULL --
+// `auditTokenFlags()` is what makes an unmeasured pair ABSENT rather than `0`. Halving a total, or
+// writing it into `input_tokens`, would be a number nobody measured (SES-147's "NULL is not zero",
+// the same rule the `?? 0` this ticket removes was quietly breaking in three places).
+//
 // DeepBench v7.0.645 | scripts/rank-backlog.js | AGT-175 -- THE ONCE-PER-DAY PRECONDITION LIVES
 // HERE NOW. `docs/runbooks/runner-cycle.md` step 4c stated it as a SENTENCE the runner was expected
 // to honour by hand, and this file never read `runner_cycles` at all -- so the guard was prose only.
@@ -86,10 +104,16 @@
 //   SUPABASE_URL=... SUPABASE_SERVICE_KEY=... node scripts/rank-backlog.js --cycle=<uuid> \
 //     [--scratch=<dir>] [--state-file=<path>] [--dry-run] [--json]
 //   ... --answer=<path to the Prioritizer's JSON> \
-//       [--input-tokens=<n>] [--output-tokens=<n>]   (pass two; SES-386 -- the Agent tool's own
-//       reported usage for the sub-agent turn. Omit both and est_tokens_dev stays NULL, which says
-//       "unmeasured", never "free". Either flag given as anything but a non-negative integer is a
-//       driver error: exit 2, nothing written.)
+//       ( --total-tokens=<n> | --input-tokens=<n> --output-tokens=<n> | --tokens-unreported=<reason> )
+//       (pass two; AGT-789 -- EXACTLY ONE of the three is REQUIRED, and none of them is exit 2 with
+//       nothing written. --total-tokens=<n> is the Agent tool's own `subagent_tokens` total: it fills
+//       est_tokens_dev and leaves the log row's pair NULL, because a total is never split.
+//       --input-tokens=<n> with --output-tokens=<n> is a measured split and reaches the log row as
+//       itself, zeros included. --tokens-unreported=<reason> DECLARES the turn unmeasured, which
+//       stores NULL -- which says "unmeasured", never "free" -- and the reason must match
+//       /^[a-z0-9][a-z0-9-]{2,39}$/. Half a pair, two kinds at once, or any token value that is not
+//       a non-negative integer is a driver error: exit 2, nothing written. SES-386 shipped the pair
+//       as optional; see this file's AGT-789 stamp for what 14 days of that measured.)
 //
 // EXIT CODES -- three states, and collapsing any two throws away a distinction:
 //   0  the run completed. Either the ranking was written, or there was honestly nothing to order
@@ -194,6 +218,32 @@ export function parseArgs(argv) {
         out[name === 'input-tokens' ? 'inputTokens' : 'outputTokens'] = n;
         break;
       }
+      // FEATURE: AGT-789 -- the two declarations the Agent tool can actually make. `subagent_tokens`
+      // is ONE total, so `--total-tokens=` is the flag the real step 4c types; `--tokens-unreported=`
+      // is the explicit "no usage object in this container" declaration, which is a measurement
+      // DECISION on the record rather than a silent NULL. Both go through the same text-first
+      // refusal as the pair: validated here, before any arithmetic can launder a non-measurement.
+      case 'total-tokens': {
+        const n = usageInt(value);
+        if (n === null) {
+          return { error: `--total-tokens must be a non-negative integer, got "${value}" -- a token `
+            + 'count that is not one is not a measurement and must never be stored as though it were' };
+        }
+        out.totalTokens = n;
+        break;
+      }
+      case 'tokens-unreported': {
+        // A SLUG, NOT A SENTENCE: the reason lands in the cycle row's notes and is grepped for, so
+        // it is kept to one lower-case token (`agent-tool-gave-none`, `no-usage-object`). An empty
+        // value is refused outright -- "unreported, reason blank" is the non-declaration this flag
+        // exists to replace.
+        if (typeof value !== 'string' || !/^[a-z0-9][a-z0-9-]{2,39}$/.test(value)) {
+          return { error: `--tokens-unreported must name a reason as a lower-case slug matching `
+            + `/^[a-z0-9][a-z0-9-]{2,39}$/, got "${value}" -- an unexplained gap is worse than none` };
+        }
+        out.tokensUnreported = value;
+        break;
+      }
       default: return { error: `unrecognized argument "--${name}"` };
     }
   }
@@ -273,6 +323,77 @@ export function tokensFrom(answer) {
   // twice (SES-147's "NULL is not zero"): a stored 0 says the run was free.
   if (inTok === null && outTok === null) return { input: null, output: null, total: null };
   return { input: inTok || 0, output: outTok || 0, total: (inTok || 0) + (outTok || 0) };
+}
+
+// --- AGT-789: the run's cost is DECLARED, in one of three ways, or pass two refuses --------------
+
+/**
+ * The refusal, as one exported constant so the message the runner reads and the message the suite
+ * asserts cannot drift apart. It names all three accepted forms, because a refusal that does not
+ * say what to type instead is a dead end at 03:00 (pattern:155).
+ */
+export const COST_REFUSAL = 'pass two needs ONE cost flag: --total-tokens=<n>, --input-tokens=<n> '
+  + 'with --output-tokens=<n>, or --tokens-unreported=<reason>. Nothing was written; re-run with one.';
+
+/**
+ * Which of the three declarations the caller made -- and a refusal unless it made EXACTLY one.
+ * Pure, exported, no network: tests/regression/agt-789-rank-cost-declared.test.mjs drives every
+ * branch off `parseArgs()` output alone.
+ *
+ * HALF A PAIR IS A REFUSAL, NOT A ZERO. `--input-tokens=6707` on its own used to parse happily and
+ * store `output 0`, which reads as "the turn produced nothing" -- a number nobody measured. Two
+ * kinds at once is equally refused: a total and a pair disagree about the same run, and silently
+ * preferring one of them is the decision this function exists to refuse to make.
+ */
+export function costDeclaration(args) {
+  const given = v => v !== undefined && v !== null;
+  const hasInput = given(args?.inputTokens);
+  const hasOutput = given(args?.outputTokens);
+  const kinds = [hasInput || hasOutput, given(args?.totalTokens), given(args?.tokensUnreported)];
+  if (kinds.filter(Boolean).length !== 1) return { error: COST_REFUSAL };
+  if (hasInput || hasOutput) {
+    if (!hasInput || !hasOutput) return { error: COST_REFUSAL };
+    return { kind: 'pair', input: args.inputTokens, output: args.outputTokens };
+  }
+  if (given(args.totalTokens)) return { kind: 'total', total: args.totalTokens };
+  return { kind: 'unreported', reason: args.tokensUnreported };
+}
+
+/**
+ * The declaration, turned into the `{input, output, total}` shape the cycle row and the log row both
+ * read -- the same shape `tokensFrom()` returns, so nothing downstream learns a second vocabulary.
+ *
+ * A TOTAL KEEPS ITS PAIR NULL. `{input: null, output: null, total}` is the whole point: the total is
+ * real and is stored, and the split was never measured, so it must not arrive anywhere as 0.
+ * `unreported` defers to the answer file, which in practice reports nothing and yields all-null.
+ */
+export function runTokens(cost, answer) {
+  if (cost?.kind === 'total') return { input: null, output: null, total: cost.total };
+  if (cost?.kind === 'pair') {
+    return { input: cost.input, output: cost.output, total: cost.input + cost.output };
+  }
+  return tokensFrom(answer);
+}
+
+/**
+ * The `agent-log.js` token flags for a run -- or NO FLAGS AT ALL when the pair was not measured.
+ *
+ * THIS IS THE `?? 0` THIS TICKET REMOVES. The three audit-row call sites interpolated
+ * a `tokens.input ?? 0` fallback, so an unmeasured run logged `0` input and `0` output -- 30 rows in
+ * 14 days, three copies of one defect. agent-log.js stores NULL when a flag is ABSENT, so absence
+ * is the only honest way to say "nobody measured this"; a reported zero (a real `0`/`0` pair) still
+ * travels, because a measured zero is a different fact from an unmeasured one (SES-147).
+ */
+export function auditTokenFlags(tokens) {
+  if (!Number.isInteger(tokens?.input) || !Number.isInteger(tokens?.output)) return [];
+  return [`--input-tokens=${tokens.input}`, `--output-tokens=${tokens.output}`];
+}
+
+/** The cycle row's own cost clause, in the declaration's words -- never "unreported" over a total. */
+export function costNote(cost, tokens) {
+  if (cost?.kind === 'total') return `${cost.total} tokens (Agent tool total; pair unreported)`;
+  if (tokens?.total !== null && tokens?.total !== undefined) return `${tokens.total} tokens`;
+  return `tokens unreported (${cost?.reason})`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -459,6 +580,10 @@ async function passTwo(args) {
   // no cycle row to write about it because no run happened.
   const usage = usageFromArgs(args);
   if (usage.error) fail(usage.error);
+  // AGT-789: and BEFORE the state file too -- the cheapest refusal comes first, and a run whose cost
+  // nobody declared is a run this pass will not record at all. Three declarations, exactly one.
+  const cost = costDeclaration(args);
+  if (cost.error) fail(cost.error);
 
   const scratch = args.scratch || os.tmpdir();
   const stateFile = args.stateFile || statePathFor(scratch, args.cycle);
@@ -488,7 +613,7 @@ async function passTwo(args) {
   // through `pz-rank-intent` (the schema has no such properties), so in practice the answer half is
   // always absent and the flags are the only measurement there is; where both are present the
   // caller who watched the turn is the better witness than the file the turn wrote.
-  const tokens = tokensFrom({ ...answer, ...usage });
+  const tokens = runTokens(cost, answer);
   const content = {
     ranked: answer.ranked.map(e => ({
       backlog_id: e.backlog_id,
@@ -537,7 +662,7 @@ async function passTwo(args) {
       path.join(HERE, 'agent-log.js'),
       `--agent=${AGENT}`, `--capability=${CAPABILITY}`, '--model=claude-fable-5-1',
       `--ai-type=${CAPABILITY}`, `--feature=${CAPABILITY}:${INTENT}:depth0`,
-      `--input-tokens=${tokens.input ?? 0}`, `--output-tokens=${tokens.output ?? 0}`,
+      ...auditTokenFlags(tokens),
       `--trace=ses-346-${state.cycle_id || 'session'}`,
       ...(state.cycle_id || args.cycle ? [`--cycle=${state.cycle_id || args.cycle}`] : []),
     ], { stdio: 'pipe', env: process.env });
@@ -554,7 +679,7 @@ async function passTwo(args) {
     cycleId: args.cycle,
     notes: `${written} ticket(s) given an automation_rank on ${state.project}`
       + `; decision ${hr.decision_id || 'none'}`
-      + `; ${tokens.total === null ? 'tokens unreported by the sub-agent' : `${tokens.total} tokens`}`,
+      + `; ${costNote(cost, tokens)}`,
   });
 
   process.stdout.write(JSON.stringify({
