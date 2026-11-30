@@ -1,4 +1,16 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1131 | scripts/day-token-wall.js | AGT-321 fix -- a not-known day falls back to the
+// weekly meter, a measured sensor, instead of standing the wall on every run after the first.
+//
+// WHY (measured 2026-11-29, attended RCA). Almost no cycle carries both token columns: 5 ran rows
+// since 2026-11-16 do (2 on 11-18, 1 each on 11-19, 11-25, 11-29), and no scheduled-agent row does.
+// One unmeasured row stands the wall for the rest of its Chicago day. did_not_run rows quoting the
+// reason: 0 on 11-24..26 (the meter refused first), then 29, 30 and 22 of each day's refusals on
+// 11-27..29 at a meter of 0-27%. AGT-554 supplies the readings. The weekly meter IS a reading --
+// runner_usage_readings, self-read every fire -- and the rest wall already brakes on it. A fresh
+// reading under the rest wall now clears a not-known day; no reading, a stale one, or one at the
+// rest wall still fails closed (19v holds: absence fails closed, a measured sensor is not absence).
+//
 // DeepBench v7.0.1115 | scripts/day-token-wall.js | AGT-321 -- the day token wall, graded by one
 // script instead of by each cycle's own arithmetic (docs/runbooks/runner-cycle.md step 3).
 //
@@ -29,6 +41,8 @@ import { pathToFileURL } from "url";
 
 export const DAY_ZONE = "America/Chicago";   // John's clock (directive 1d01ea85, step 3).
 export const LOOKBACK_HOURS = 30;            // one Chicago day is at most 25 hours long.
+export const METER_FRESH_HOURS = 2;          // every fire self-reads the meter; two hours is two missed fires.
+export const DEFAULT_REST_PCT = 90;          // runner_budget.weekly_rest_pct when the month row cannot be read.
 
 const DAY_FMT = new Intl.DateTimeFormat("en-CA", { timeZone: DAY_ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
 
@@ -41,7 +55,8 @@ const known = v => typeof v === "number" && Number.isFinite(v);
 const short = id => String(id).slice(0, 8);
 
 // Pure. `cycles` are runner_cycles rows {id, started_at, ended_at, outcome, est_tokens_dev, est_tokens_qa}.
-export function gradeDayTokenWall({ cycles, dayCap, capSource, nowMs }) {
+// `meter` (optional) is the latest runner_usage_readings row {taken_at, all_models_pct} plus restPct.
+export function gradeDayTokenWall({ cycles, dayCap, capSource, nowMs, meter }) {
   const cap = Number(dayCap);
   if (dayCap === null || dayCap === undefined || dayCap === "" || !Number.isFinite(cap) || cap <= 0) {
     return { exitCode: 2, verdict: "cannot-run", reason: "--day-cap must be resolve_day_token_cap()'s day_cap, a positive number" };
@@ -73,6 +88,16 @@ export function gradeDayTokenWall({ cycles, dayCap, capSource, nowMs }) {
       reason: `${m} measured of your one-day ${n}; ${unmeasured.length} of ${ran.length} cycle(s) that ran today `
         + `carry no token reading (${who}) and your one-day number covers them` };
   }
+  // Number(null) is 0, so a null or blank percent must be refused before it is converted.
+  const rawPct = meter ? meter.all_models_pct : null;
+  const pct = rawPct === null || rawPct === undefined || String(rawPct).trim() === "" ? NaN : Number(rawPct);
+  const ageHours = meter ? (nowMs - Date.parse(meter.taken_at)) / 3600000 : NaN;
+  const restPct = meter && Number.isFinite(Number(meter.restPct)) ? Number(meter.restPct) : DEFAULT_REST_PCT;
+  if (Number.isFinite(pct) && Number.isFinite(ageHours) && ageHours >= 0 && ageHours <= METER_FRESH_HOURS && pct < restPct) {
+    return { ...facts, exitCode: 0, verdict: "clear-on-meter", meterPct: pct, meterAgeHours: Math.round(ageHours * 100) / 100,
+      reason: `${unmeasured.length} of ${ran.length} cycle(s) that ran today carry no token reading (${who}); `
+        + `the weekly meter read ${pct}% ${Math.round(ageHours * 60)} min ago, under the ${restPct}% rest wall, so the meter brakes instead` };
+  }
   return { ...facts, exitCode: 1, verdict: "not-known",
     reason: `day token spend not known: ${unmeasured.length} of ${ran.length} cycle(s) that ran today closed with no `
       + `token reading (${who}), so ${m} of ${n} is a floor, never the spend` };
@@ -98,6 +123,31 @@ export async function fetchCycles(base, key, nowMs, fetchImpl = fetch) {
   }
 }
 
+// The latest meter reading and this Chicago month's rest wall. Any failure returns { meter: null }:
+// with no meter the grader falls through to not-known, so a failed read can never open the wall.
+export async function fetchMeter(base, key, nowMs, fetchImpl = fetch) {
+  const root = `${String(base).replace(/\/+$/, "")}/rest/v1`;
+  const headers = { apikey: key, Authorization: `Bearer ${key}` };
+  try {
+    const r = await fetchImpl(`${root}/runner_usage_readings?select=taken_at,all_models_pct&order=taken_at.desc.nullslast&limit=1`, { headers });
+    if (!r.ok) return { meter: null };
+    const rows = await r.json();
+    if (!Array.isArray(rows) || rows.length !== 1) return { meter: null };
+    let restPct = DEFAULT_REST_PCT;
+    try {
+      const month = chicagoDay(nowMs).slice(0, 7);
+      const b = await fetchImpl(`${root}/runner_budget?select=weekly_rest_pct&month=eq.${month}&limit=1`, { headers });
+      if (b.ok) {
+        const brow = await b.json();
+        if (Array.isArray(brow) && brow.length === 1 && Number.isFinite(Number(brow[0].weekly_rest_pct))) restPct = Number(brow[0].weekly_rest_pct);
+      }
+    } catch { /* keep the default rest wall */ }
+    return { meter: { ...rows[0], restPct } };
+  } catch {
+    return { meter: null };
+  }
+}
+
 function arg(name) {
   const hit = process.argv.find(a => a.startsWith(`--${name}=`));
   return hit === undefined ? undefined : hit.slice(name.length + 3);
@@ -116,7 +166,8 @@ async function main() {
   const nowMs = Date.now();
   const got = await fetchCycles(url, key, nowMs);
   if (got.error) return finish({ exitCode: 2, verdict: "cannot-run", reason: got.error });
-  return finish(gradeDayTokenWall({ cycles: got.cycles, dayCap: arg("day-cap"), capSource: arg("cap-source"), nowMs }));
+  const { meter } = await fetchMeter(url, key, nowMs);
+  return finish(gradeDayTokenWall({ cycles: got.cycles, dayCap: arg("day-cap"), capSource: arg("cap-source"), nowMs, meter }));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

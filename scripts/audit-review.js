@@ -153,7 +153,12 @@ export function unruledCandidatesRefusal(kind, ids) {
 // The five calls that come to John -- AGT-86 section 5, verbatim.
 export const JOHN_CALLS = Object.freeze({
   rules: "his own rules or past decisions -- the Dev Manager works inside his rules and never overrules them (docs/governance/ASKS-TO-JOHN.md A-03, A-07)",
-  money: "money -- nothing spends beyond what he approved, e.g. a paid plan upgrade or raising the daily token cap (A-25)",
+  // 2026-11-29 (John: "i should not be involved in any of this work"): on 11-27 a fleet-wide stop caused
+  // by a shipped defect was escalated as `money` because only his one-day override could open the wall.
+  // The override is a workaround; the code fix was the team's. Raising a cap or spending more stays his.
+  money: "money -- nothing spends beyond what he approved, e.g. a paid plan upgrade or raising the daily token cap (A-25). "
+    + "NEVER money: a stop the platform's own code causes (a wall, gate or check refusing runs while the meter has room), even when "
+    + "his override would open it -- that is root-cause work: file or reuse the ticket that fixes the code, never escalate it",
   production: "production releases -- dev to main (A-11, HR-MERGE); pattern tickets build to dev and wait for his release",
   hiring: "hiring agents -- creating an agent or flipping agents.is_active on (A-09)",
   switch: "switching agents or routines on and off (A-21), including this routine's own switch",

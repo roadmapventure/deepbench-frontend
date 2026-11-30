@@ -1,3 +1,5 @@
+// DeepBench v7.0.1131 | tests/regression/agt-321-day-token-wall.test.mjs | AGT-321 fix -- W8: a fresh
+// meter reading under the rest wall clears a not-known day; no, stale or at-wall meter still stands.
 // DeepBench v7.0.1115 | tests/regression/agt-321-day-token-wall.test.mjs | AGT-321 -- the day token
 // wall grades an unmeasured cycle as not-known and stands on it, never as 0.
 //
@@ -24,7 +26,7 @@ import path from "path";
 import { spawnSync } from "child_process";
 import { fileURLToPath } from "url";
 import { selfRun } from "./_lib/self-run.js";
-import { gradeDayTokenWall, chicagoDay, fetchCycles } from "../../scripts/day-token-wall.js";
+import { gradeDayTokenWall, chicagoDay, fetchCycles, fetchMeter } from "../../scripts/day-token-wall.js";
 import { BYTES_AT_SHIP } from "./ses-413d-questions-scoreboard.test.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -123,6 +125,31 @@ async function run() {
   assert.strictEqual(cli.status, 2, `no credentials must be exit 2; got ${cli.status}: ${cli.stdout}`);
   assert.ok(cli.stdout.startsWith("day-token-wall: cannot-run -- "), cli.stdout);
   results.push("W7-cli-without-credentials-is-exit-2");
+
+  // W8 -- the meter fallback, both directions (2026-11-29: the not-known limb stood every run after
+  // the day's first, at a meter of 7-27%). The control is W1: no meter, the same day stays not-known.
+  const at = mins => new Date(NOW - mins * 60000).toISOString();
+  const g8 = meter => gradeDayTokenWall({ cycles: UNMEASURED_DAY, dayCap: CAP, capSource: "daily-max-box", nowMs: NOW, meter });
+  const fresh = g8({ taken_at: at(5), all_models_pct: 27, restPct: 90 });
+  assert.deepStrictEqual([fresh.exitCode, fresh.verdict, fresh.meterPct], [0, "clear-on-meter", 27],
+    `a fresh meter under the rest wall must clear a not-known day; got ${fresh.verdict}`);
+  assert.ok(fresh.reason.includes("aaaaaaa1") && fresh.reason.includes("27%"), "it names the unmeasured cycles and the meter");
+  assert.strictEqual(g8({ taken_at: at(5), all_models_pct: 90, restPct: 90 }).verdict, "not-known", "AT the rest wall it stands");
+  assert.strictEqual(g8({ taken_at: at(3 * 60), all_models_pct: 27, restPct: 90 }).verdict, "not-known", "a stale meter is absence");
+  assert.strictEqual(g8({ taken_at: at(-30), all_models_pct: 27, restPct: 90 }).verdict, "not-known", "a future-dated reading is not trusted");
+  assert.strictEqual(g8({ taken_at: at(5), all_models_pct: null, restPct: 90 }).verdict, "not-known", "a null percent is no reading");
+  assert.strictEqual(g8(null).verdict, "not-known", "no meter row is absence");
+  assert.strictEqual(g8({ taken_at: at(5), all_models_pct: 27 }).verdict, "clear-on-meter", "no restPct uses the 90 default");
+  const spentWithMeter = gradeDayTokenWall({ cycles: [row("ggggggg1", "08:00", "shipped", 196000000, 0)], dayCap: CAP,
+    capSource: "daily-max-box", nowMs: NOW, meter: { taken_at: at(5), all_models_pct: 5, restPct: 90 } });
+  assert.strictEqual(spentWithMeter.verdict, "spent", "a measured day at its cap is spent whatever the meter says");
+  const meterOk = await fetchMeter("https://x.invalid", "k", NOW, async u => ({ ok: true,
+    json: async () => (u.includes("runner_budget") ? [{ weekly_rest_pct: 85 }] : [{ taken_at: at(1), all_models_pct: 12 }]) }));
+  assert.deepStrictEqual([meterOk.meter.all_models_pct, meterOk.meter.restPct], [12, 85], "the month's rest wall is read");
+  assert.deepStrictEqual(await fetchMeter("https://x.invalid", "k", NOW, async () => { throw new Error("down"); }), { meter: null },
+    "a failed meter read is no meter, so the wall falls through to not-known");
+  assert.deepStrictEqual(await fetchMeter("https://x.invalid", "k", NOW, async () => ({ ok: false, status: 503 })), { meter: null });
+  results.push("W8-a-fresh-meter-under-the-rest-wall-clears-not-known-absence-still-stands");
 
   // D1 -- the wall's one home says it, and the card carries the command.
   const md = read("docs/runbooks/runner-cycle.md");
