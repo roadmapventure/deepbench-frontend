@@ -4099,20 +4099,9 @@ top-five section** and the compact **"Next 3"** line at the page top (registers 
 replacement is **§8's queue matrix and §11's now-tier census (`SES-126`, shipped
 `v7.0.161`)** — the forward view of the queue lives there now. (Historical: between `SES-124`
 and `SES-126` the page briefly carried no forward view at all; that window closed at
-`v7.0.161`.) Do not reinstate the struck B25/B26 sections to change that. Still required: the
-**exposure-rate line** — cards
-that needed John this week vs. last (register B28 — retired 2026-09-01 by `SES-285`, no replacement
-rule, annotated `SES-289`: the quantity is now structurally zero, so this line is
-**annotated-as-withdrawn and unrunnable**) — and the **daily "help me" ticket**: the
-top pending-on-John ticket by the standard ordering, its specific questions on the card,
-inviting a manual session or a Rework line; resolution re-enters it at queue #1 (register B29 —
-retired 2026-09-01 by `SES-285`, no replacement rule, annotated `SES-289`; also
-**annotated-as-withdrawn and unrunnable** — under `M6-01` a cycle decides its open question and
-records the reasoning instead of nominating it, and `M5-10` surfaces a three-cycle stall in the
-standing brief).
+`v7.0.161`.) Do not reinstate the struck B25/B26 sections to change that.
 **The page's open QUESTIONS now render as the yes/no question list from `runner_questions`
-(`SES-99`), max 5, newest first** — this does not replace B29's ticket, which stays (B29 retired
-2026-09-01 by `SES-285`, annotated `SES-289`, so *"which stays"* no longer holds). A question
+(`SES-99`), max 5, newest first**. A question
 a cycle wants to ask John is **INSERTed into `runner_questions`** (before-image `row_data = NULL`,
 the INSERT convention from step 8b) rather than written into prose on the page.
 

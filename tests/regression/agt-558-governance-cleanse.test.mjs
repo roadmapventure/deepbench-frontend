@@ -1,9 +1,12 @@
+// DeepBench v7.0.1143 | tests/regression/agt-558-governance-cleanse.test.mjs | AGT-558 -- arm F: the idle ceiling
 // DeepBench v7.0.1138 | tests/regression/agt-558-governance-cleanse.test.mjs | AGT-558
 //
 // FEATURE: AGT-558 -- the cleansing pass that sits beside AGT-466's headroom sensor.
-// scripts/audit-cleanse.js asks two deterministic questions of the text it is handed: which blocks
-// of a governed document cite ONLY rules the registry has moved off `live`, and which upper-case
-// pins in `tests/regression` no test reads. Kickoff: docs/kickoffs/v7.0.1138-AGT-558-governance-cleanse.md.
+// scripts/audit-cleanse.js asks three deterministic questions of the text it is handed: which blocks
+// of a governed document cite ONLY rules the registry has moved off `live`, which upper-case
+// pins in `tests/regression` no test reads, and which bar the sensor's history says its own surface
+// has never come near. Kickoff: docs/kickoffs/v7.0.1138-AGT-558-governance-cleanse.md, and
+// docs/kickoffs/v7.0.1143-AGT-558-first-cut-idle-ceiling.md for the third.
 //
 // FIXTURES, NEVER THE LIVE TREE (pattern:162, and the ticket's own words: "grading the text handed
 // to the pass, never the live tree"). A test that asserted today's eleven blocks and today's one
@@ -13,7 +16,7 @@
 // reads a line-start `const` bound to a literal as a pin, so a fixture written as a multi-line
 // template would plant three fake pins in the suite it measures.
 //
-// FIVE ARMS, each discriminating (kickoff §6), no credentials anywhere:
+// SIX ARMS, each discriminating (kickoff §6), no credentials anywhere:
 //   A  SUPERSEDED -- the dead-only block is named with its line and its reclaimable bytes; the
 //      block that cites the dead rule AND a live one is NOT, and the citation inside an HTML
 //      comment does not make a block stale. Teeth: naming every block that cites a dead rule
@@ -29,8 +32,13 @@
 //      rather than described.
 //   E  ROUTINE -- step 1 runs the pass directly under the sensor, exactly once, and step 3's merge
 //      reads its file. A collected file nobody merges is a file nobody reads.
+//   F  IDLE CEILING -- the one location whose PEAK never reached WARN_FRACTION of its bar is named;
+//      the location sitting exactly ON the floor is not (the comparison is `<`), and the location
+//      that is small TODAY but was five times the floor in an earlier week is not either. Teeth:
+//      reading only the newest week would name `g/was`, and `<=` would name `g/edge`. An absent
+//      history is an empty history, so `runChecks` with no `history` key still reports two.
 //
-// Pre-build this file fails at import: scripts/audit-cleanse.js does not exist.
+// Pre-build this file fails at import: scripts/audit-cleanse.js exports no `checkIdleCeilings`.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -38,7 +46,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { selfRun } from "./_lib/self-run.js";
 import {
-  CHECK_SLUGS, FOUND_BY, FACTS, FIX, checkSuperseded, checkDeadPins, runChecks, reclaimed,
+  CHECK_SLUGS, FOUND_BY, FACTS, FIX, checkSuperseded, checkDeadPins, checkIdleCeilings, runChecks,
+  reclaimed,
 } from "../../scripts/audit-cleanse.js";
 import { CHECK_SLUGS as SENSOR_SLUGS } from "../../scripts/audit-headroom.js";
 import { fingerprint, toRow, FINDING_TYPES } from "../../scripts/audit-ledger.js";
@@ -56,6 +65,10 @@ const DB_KINDS = ["duplicate", "contradiction", "redundant", "stale-or-irrelevan
 const RULES = [{ id: "B31", status: "superseded" }, { id: "B42", status: "live" }];
 const DOCS = [{ path: "docs/x.md", text: "# Run\n\n<!-- B31 -->\nLease: B31.\n\nClaim: B42.\n\nB31 gave way to B42.\n" }];
 const TESTS = [{ path: "a.test.mjs", text: "export const DEAD_PIN = 380920;\nconst CEILING = 381000;\nconst RATCHET = 380980;\n// DEAD_PIN\nok(n <= CEILING && n < RATCHET);\n" }];
+// One bar, 24576, and three locations under it: g/idle never reached the 1229-byte floor in either
+// week; g/edge sits exactly on it; g/was is tiny today but was 5000 B in W47. One line, because the
+// live pass reads a line-start upper-case `const` as a pin.
+const HISTORY = [{ week: "2026-W47", location: "g/idle", bytes: 900, bar: 24576 }, { week: "2026-W48", location: "g/idle", bytes: 1000, bar: 24576 }, { week: "2026-W48", location: "g/edge", bytes: 1229, bar: 24576 }, { week: "2026-W47", location: "g/was", bytes: 5000, bar: 24576 }, { week: "2026-W48", location: "g/was", bytes: 100, bar: 24576 }];
 
 const texts = found => found.map(f => f.locations[0].text);
 const where = found => found.map(f => f.locations[0].location);
@@ -115,16 +128,17 @@ export default async function run() {
 
   // --- C. both checks, one document, the ledger's shape -----------------------------------------
   await arm("C ledger", async () => {
-    const found = runChecks({ rules: RULES, docs: DOCS, tests: TESTS });
-    assert.equal(found.length, 2, `both checks report (got ${found.length})`);
+    const found = runChecks({ rules: RULES, docs: DOCS, tests: TESTS, history: HISTORY });
+    assert.equal(found.length, 3, `all three checks report (got ${found.length})`);
     assert.deepEqual(found.map(f => f.check_slug), CHECK_SLUGS,
       "findings come back in CHECK_SLUGS order, so the --out document reads the same way every week");
     const rows = found.map(roundTrip);
-    assert.equal(new Set(rows.map(r => r.fingerprint)).size, 2,
-      "two findings about two different things must not collapse into one ledger row");
-    assert.equal(reclaimed(found), 11 + 31, "the headline sums every reclaim= the findings printed");
+    assert.equal(new Set(rows.map(r => r.fingerprint)).size, 3,
+      "three findings about three different things must not collapse into one ledger row");
+    assert.equal(reclaimed(found), 11 + 31,
+      "the headline sums every reclaim= the findings printed -- an idle ceiling proposes no bytes back, so it adds nothing");
     assert.equal(FOUND_BY, "auditor:cleanse-checks");
-    assert.deepEqual(CHECK_SLUGS, ["cleanse-superseded", "cleanse-dead-pin"]);
+    assert.deepEqual(CHECK_SLUGS, ["cleanse-superseded", "cleanse-dead-pin", "cleanse-idle-ceiling"]);
     // AGT-466's criteria stay AGT-466's: the ticket forbids refiling them under a new slug.
     const collide = CHECK_SLUGS.filter(s => SENSOR_SLUGS.includes(s));
     assert.deepEqual(collide, [], `no slug here may be one of the sensor's: ${collide.join(", ")}`);
@@ -154,6 +168,23 @@ export default async function run() {
       `the merge reads the pass's file between the sensor's and the private scan's: ${INS_LITERAL}`);
     assert.equal((md.match(/\$S\/cleanse\.json/g) ?? []).length, 2,
       "written in step 1 and merged in step 3 -- exactly those two homes");
+  });
+
+  // --- F. only the bar its own surface has never neared -----------------------------------------
+  await arm("F idle ceiling", async () => {
+    const found = checkIdleCeilings({ history: HISTORY });
+    assert.deepEqual(where(found), ["g/idle"],
+      `only the location whose PEAK never reached the floor: g/was is small today but was 5000 B in W47, and g/edge sits exactly on 1229 (got ${where(found).join(", ")})`);
+    assert.deepEqual(texts(found), ["ceiling=24576 peak=1000 floor=1229 weeks=2"],
+      "the peak over both weeks that carried this bar, not the newest week's 900");
+    assert.equal(found[0].check_slug, CHECK_SLUGS[2]);
+    assert.equal(found[0].governing_fact, FACTS[2]);
+    assert.equal(found[0].proposed_resolution, FIX);
+    // An absent history is an empty history, never an error -- a clone before the sensor's first
+    // --record has no idle ceiling to report, and runChecks must still answer for the other two.
+    assert.deepEqual(checkIdleCeilings({}), [], "no history is no finding, not a throw");
+    assert.equal(runChecks({ rules: RULES, docs: DOCS, tests: TESTS }).length, 2,
+      "runChecks with no history key reports the superseded block and the dead pin and nothing else");
   });
 
   assert.deepEqual(failures, [], `${failures.length} arm(s) failed:\n  ${failures.join("\n  ")}`);

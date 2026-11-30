@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1143 | scripts/audit-cleanse.js | AGT-558 -- the third check: an idle ceiling
 // DeepBench v7.0.1138 | scripts/audit-cleanse.js | AGT-558
 //
 // THE WEEKLY CLEANSING PASS, BESIDE THE HEADROOM SENSOR. `AGT-466` (v7.0.897) shipped
@@ -10,7 +11,7 @@
 // ratchet. A sensor with no cleaner can only report the next collision; this file is the cleaner's
 // proposing half.
 //
-// TWO QUESTIONS, ASKED DETERMINISTICALLY (pattern:9 -- no model call anywhere in this file):
+// THREE QUESTIONS, ASKED DETERMINISTICALLY (pattern:9 -- no model call anywhere in this file):
 //
 //   cleanse-superseded  a BLOCK of a governed document cites one or more rules the registry has
 //                       moved off `live` and cites NO live rule. One finding per document, never
@@ -23,6 +24,16 @@
 //                       pin, naming the pin, its zero reads and the bytes its declaration holds. A
 //                       pin two assertions read is not named, which is the whole discrimination:
 //                       the pass must leave a live guard exactly where it is.
+//   cleanse-idle-ceiling a BAR the surface it governs has never neared: the PEAK the headroom
+//                       sensor ever recorded for a location, over every week it held that same
+//                       bar, sits under `WARN_FRACTION` of it. One finding per location, naming
+//                       the bar, that peak, the floor it failed to reach and how many weeks the
+//                       peak was drawn from. THE PEAK, NEVER THE NEWEST WEEK: a surface that was
+//                       once large and is small today is still governed by a bar it has met, and
+//                       reading only the latest measurement would name it. The comparison is
+//                       strictly `<`, so a location sitting exactly on the floor is not named.
+//                       The history is the sensor's own tracked file and the only input -- this
+//                       check reads no document and measures nothing from disk itself.
 //
 // IT PROPOSES; IT NEVER EDITS. Every finding is `finding_type: "proposal"` and carries one
 // resolution: a ticket reads it and makes the cut. No path in this file opens a governed document
@@ -38,11 +49,15 @@
 // and its own whole-token `ruleIdOccurrences`, so `B2` cannot match inside `B25`. The iso week is
 // `audit-ledger.js`'s, because the ledger's `iso_week` column is.
 //
-// WHAT IT DELIBERATELY DOES NOT ASK. The ticket's third pin shape -- "a ceiling no document
-// approaches" -- is NOT implemented here. Its one live case is `runner-cycle.md` carrying both
-// `SES-336`'s 381,000 ceiling and `agt-138`'s 380,980 ratchet, and which of the two governs is
-// `AGT-288`'s open call, not this pass's. Re-deciding it here would be a second governor on the
-// same surface. `AGT-466`'s own criteria are likewise never refiled: its three slugs stay its.
+// WHAT IT DELIBERATELY DOES NOT ASK. `cleanse-idle-ceiling` grades ONE BAR A SURFACE -- the bar
+// the sensor's own history entry carries -- and compares a location only against measurements that
+// were taken against that same bar. It never sets two bars on one surface beside each other, so
+// `runner-cycle.md` carrying both `SES-336`'s 381,000 ceiling and `agt-138`'s 380,980 ratchet
+// still has no answer here as to WHICH of the two governs: that is `AGT-288`'s open call, and
+// deciding it would make this pass a second governor on the same surface. The check also measures
+// nothing of its own -- it reads only the growth memory the sensor already writes, so there is no
+// second measurement to disagree with `audit-headroom.js`. `AGT-466`'s own criteria are likewise
+// never refiled: its three slugs stay its.
 //
 // IT RUNS IN A FRESH CLONE. Every specifier reached from this file is a Node builtin or a relative
 // script that is itself builtin-only, which is what lets the Auditor's `$S` clone -- no
@@ -68,16 +83,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseRulesSnapshot, ruleIdOccurrences } from "./check-session-docs.js";
 import { stripCommentLines } from "./related-tests.js";
-import { SURFACES } from "./audit-headroom.js";
+import { SURFACES, HISTORY_REL, WARN_FRACTION, readHistory } from "./audit-headroom.js";
 import { isoWeek } from "./audit-ledger.js";
 
-export const CHECK_SLUGS = Object.freeze(["cleanse-superseded", "cleanse-dead-pin"]);
+export const CHECK_SLUGS = Object.freeze(["cleanse-superseded", "cleanse-dead-pin", "cleanse-idle-ceiling"]);
 export const FOUND_BY = "auditor:cleanse-checks";
 
 /** The governing fact for each slug, in CHECK_SLUGS order. One sentence; the ledger caps it at 300. */
 export const FACTS = Object.freeze([
   "A governed document must not carry a block whose only citations are rules the registry has moved off live: a passage leaning on a superseded statement reads as current governance and spends room the live statements need.",
   "A pin in the regression suite must be read by the suite: an upper-case literal no test reads guards nothing, and a guard nobody consults is bytes claiming to be a bar.",
+  "A bar its surface has never neared guards nothing: when the most bytes the sensor ever recorded for a location is under WARN_FRACTION of that location's current bar, the number reads as a live guard while no edit it could ever stop has been attempted.",
 ]);
 
 /** The one resolution every finding here carries: this pass proposes, a ticket cuts. */
@@ -145,7 +161,25 @@ export function checkDeadPins({ tests }) {
     .map(m => finding(1, `${t.path}:${m[1]}`, `pin=${m[1]} reads=0 reclaim=${Buffer.byteLength(m[0])}`)));
 }
 
-export const runChecks = s => [...checkSuperseded(s), ...checkDeadPins(s)];
+/**
+ * Pure. Locations whose bar the sensor's history says they have never come close to.
+ *
+ * The newest entry a location has decides the bar in force; the peak is taken over every entry
+ * that carried THAT bar, so a bar that moved does not drag an old surface's size into the
+ * comparison. `<` not `<=`, and `history` absent is an empty history, never an error -- a run
+ * before the sensor ever recorded a week has no idle ceiling to report, which is not a finding.
+ */
+export function checkIdleCeilings({ history = [] }) {
+  const last = new Map();
+  for (const e of history) if (!last.has(e.location) || e.week >= last.get(e.location).week) last.set(e.location, e);
+  return [...last.values()].flatMap(l => {
+    const seen = history.filter(e => e.location === l.location && e.bar === l.bar);
+    const peak = Math.max(...seen.map(e => e.bytes)), floor = Math.ceil(l.bar * WARN_FRACTION);
+    return peak < floor ? [finding(2, l.location, `ceiling=${l.bar} peak=${peak} floor=${floor} weeks=${new Set(seen.map(e => e.week)).size}`)] : [];
+  });
+}
+
+export const runChecks = s => [...checkSuperseded(s), ...checkDeadPins(s), ...checkIdleCeilings(s)];
 
 /** Pure. The bytes every finding proposes to reclaim, read back out of the evidence it printed. */
 export const reclaimed = findings => findings
@@ -198,8 +232,19 @@ function main() {
     fail(`${TESTS_REL} could not be read: ${e.message}`);
   }
 
+  // The growth memory as the sensor left it. Absent is an empty history, not an error -- a fresh
+  // clone that has never run `--record` has no idle ceiling to report; unreadable IS an error,
+  // because a history that parsed to nothing would report every bar healthily exercised.
+  let history;
+  const historyPath = path.join(REPO, HISTORY_REL);
+  try {
+    history = readHistory(fs.existsSync(historyPath) ? fs.readFileSync(historyPath, "utf8") : null);
+  } catch (e) {
+    fail(`${HISTORY_REL} is present but could not be read: ${e.message}`);
+  }
+
   const week = isoWeek(new Date().toISOString());
-  const findings = runChecks({ rules, docs, tests });
+  const findings = runChecks({ rules, docs, tests, history });
   const doc = { week, found_by: FOUND_BY, findings };
 
   const lines = [`audit-cleanse: ${week} · ${findings.length} findings · reclaim ${reclaimed(findings)} B`];

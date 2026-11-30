@@ -1,3 +1,4 @@
+// DeepBench v7.0.1143 | tests/regression/agt-253-design-only-lane.test.mjs | AGT-558 -- BYTES_AT_SHIP re-pinned 380973 -> 380024
 // DeepBench v7.0.1125 | tests/regression/agt-253-design-only-lane.test.mjs | AGT-787 -- live reads re-pointed
 // DeepBench v7.0.1084 | tests/regression/agt-253-design-only-lane.test.mjs | AGT-571 slice 3 -- arm C grades its own key.
 // DeepBench v7.0.871 | tests/regression/agt-253-design-only-lane.test.mjs | AGT-494 -- BYTES_AT_SHIP
@@ -75,7 +76,7 @@ const CEILING = 381000;
 // (v7.0.793) once more. AGT-607 (v7.0.975) re-pinned it again, in the same commit as the runbook
 // edit that moved it: 380920 -> 380973, 7 B under agt-138's ratchet. The kickoff declared 380968 and
 // its STOP LINE pins the measured value instead when it is under the bar; the 5-byte gap is reported.
-const BYTES_AT_SHIP = 380973;
+const BYTES_AT_SHIP = 380024;
 // Clause (c), step 6. The two function names are what make it load-bearing: a clause that named
 // neither would leave a cycle with nothing to call.
 const CLAUSE_C = "**Design-only project (`AGT-253`): when `public.ticket_design_only('<ID>')` is true, " +

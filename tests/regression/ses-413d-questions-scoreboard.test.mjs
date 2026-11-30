@@ -1,3 +1,4 @@
+// DeepBench v7.0.1143 | tests/regression/ses-413d-questions-scoreboard.test.mjs | AGT-558 -- BYTES_AT_SHIP re-pinned 380973 -> 380024
 // DeepBench v7.0.871 | tests/regression/ses-413d-questions-scoreboard.test.mjs | AGT-494 -- BYTES_AT_SHIP
 // re-pinned 380963 -> 380920: JOHN-0925 passages re-pointed +37 B, one dangling 7f sentence -80 B; wc -c;
 // 60 B under agt-138's 380,980 ratchet.
@@ -290,7 +291,7 @@ export const RUNBOOK_CEILING = 381000;
 // ceiling. The paragraph was sized to the byte instead, which is also why agt-253's and
 // agt-525-tail-push.test.mjs's own copies of this number needed no edit. THREE files pin it; that is
 // two homes too many for one fact (agt-175) and is reported as this ship's residue, not fixed here.
-export const BYTES_AT_SHIP = 380973;   // 380985 -> 380843 (AGT-391: step 7's full-suite baseline capture -- its line, fence and 7a line -- became one related-set line, and 7a runs related-tests.js and passes --related=; agt-253's pin moved in the same commit)
+export const BYTES_AT_SHIP = 380024;   // 380985 -> 380843 (AGT-391: step 7's full-suite baseline capture -- its line, fence and 7a line -- became one related-set line, and 7a runs related-tests.js and passes --related=; agt-253's pin moved in the same commit)
 export const HEADER_STAMPS = 5;
 
 // The column, and the eight names the validator now accepts.

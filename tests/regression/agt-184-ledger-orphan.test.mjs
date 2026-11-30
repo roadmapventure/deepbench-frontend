@@ -1,3 +1,4 @@
+// DeepBench v7.0.1143 | tests/regression/agt-184-ledger-orphan.test.mjs | AGT-558 -- the ORPHAN_CYCLE pin, read nowhere, is cut
 // DeepBench v7.0.1125 | tests/regression/agt-184-ledger-orphan.test.mjs | AGT-787 -- live reads re-pointed
 // DeepBench v7.0.627 | tests/regression/agt-184-ledger-orphan.test.mjs | AGT-184
 //
@@ -75,7 +76,6 @@ const ENGINE_SRC = fs.readFileSync(path.join(REPO, ENGINE_REL), "utf8");
 // The live orphan, named once. It is the join key on both sides: `runner_migration_downs.up_name`
 // and `supabase_migrations.schema_migrations.name`.
 export const ORPHAN_NAME = "agt138_researcher_route";
-export const ORPHAN_CYCLE = "d7790ea0-c34d-4de9-898c-2cac31d8f8f9";
 export const WHOLE_LEDGER = { p_from: "0", p_to: "99999999999999" };
 
 const HEAD = "abc1234def5678";
