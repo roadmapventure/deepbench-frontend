@@ -166,6 +166,7 @@ These are the always-on rules. Statements only — the *procedures* they imply l
 | Writing or reorganizing a requirement — Victoria first (`/victoria`) | `docs/runbooks/victoria-reorg.md` |
 | System invariants — **read** when touching the files they govern (tokens→`src/`, logging/capabilities→`api/`, library→`lib/`); don't rely on auto-scoping | `.claude/rules/` |
 | Doc-bloat tripwire | `docs/runbooks/session-hygiene.md` |
+| Before a commit that is not docs-only or tests-only — the pre-commit gate (build, related tests, hygiene) | `docs/runbooks/verify.md` |
 | Architecture/scope not settled — run a discovery session (decisions + constraints, no kickoff doc) | `.claude/skills/discovery/SKILL.md` |
 | Session lost its frame (wrong architecture / going in circles / after a compaction) — inventory before proposing | `.claude/skills/reframe/SKILL.md` |
 | Surprise mid-session dependency ("can't do X until Y") — classify before investigating | `docs/runbooks/triage.md` |
