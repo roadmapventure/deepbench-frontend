@@ -1,8 +1,8 @@
-// DeepBench v7.0.1136 | tests/regression/agt-497-triage.test.mjs | AGT-497
+// DeepBench v7.0.1137 | tests/regression/agt-497-triage.test.mjs | AGT-497
 // FEATURE: AGT-497 -- A BLOCKED DELIVERY'S RED IS RE-RUN. Kickoff:
 // docs/kickoffs/v7.0.1136-AGT-497-block-triage-reproduce.md §5 tasks 1-3 and §6.
 //
-// FOUR ARMS, ALL OFFLINE -- no credentials, no network, no write to working data (pattern:76):
+// FIVE ARMS, ALL OFFLINE -- no credentials, no network, no write to working data (pattern:76):
 //   C1 PURE -- redNames() reads both of the suite's own red-naming shapes and NOTHING else; causes()
 //      takes ONE verdict per ticket (its latest), so a ticket blocked and later approved is not a
 //      live block. CONTROL: counting every `block` row instead of the latest answers 4, not 3.
@@ -15,6 +15,11 @@
 //      BEFORE the append (§19v), the found_by, the matrix text, and the ledger's fingerprint moving
 //      the pick to the next cause. No delivered rows is exit 3 and zero posts.
 //   C4 WIRED -- scripts/audit-run-review.js hands the next command on BOTH of its prepare exits.
+//   C5 A BLOCK THAT NAMES NO TEST (v7.0.1137) -- redNames() reads the third shape the record uses
+//      (`a file THIS DELIVERY CHANGED (a, b)`), gateNames() reads the gate a verdict states, and
+//      causes() files the residue as `unexplained` instead of only counting it. DISCRIMINATOR
+//      (§6.1): a build that gated only blocks naming no test loses hygiene-red [T-5]; one that
+//      still re-ran a test for a gate makes repro() calls, and a gate is read off the verdict.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -24,7 +29,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { selfRun } from "./_lib/self-run.js";
 import { fingerprint } from "../../scripts/audit-ledger.js";
-import { causeFor, causes, redNames, reproduce, triageFinding, triageNext } from "../../scripts/block-triage.js";
+import { causeFor, causes, gateFinding, gateNames, redNames, reproduce, triageFinding, triageNext } from "../../scripts/block-triage.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const RUNREVIEW = path.join(ROOT, "scripts", "audit-run-review.js");
@@ -41,6 +46,17 @@ const V = [
   { backlog_id: "T-4", verdict: "approve", created_at: "5", graded_sha: "s4", reasoning: A },
 ];
 const DELIVERED = ["T-1", "T-2", "T-3", "T-4"];
+
+// v7.0.1137. C is the third red-naming shape -- the one 10 of the 15 `unnamed` blocks used. G is the
+// `unexplained` gate's fingerprint: C3 holds it so that arm still reads the TEST half of the queue,
+// which gates now precede. V5/D5 add the two gate-stating blocks the record actually holds.
+const C = "2 red tests are a file THIS DELIVERY CHANGED (e.mjs, f.js), so they are charged";
+const G = fingerprint(gateFinding({ gate: "unexplained", tickets: ["T-3"] }));
+const V5 = [...V,
+  { backlog_id: "T-5", verdict: "block", created_at: "4", graded_sha: "s5", reasoning: "hygiene tripwire=red [exit 1] | [FAIL] a.mjs -- q" },
+  { backlog_id: "T-6", verdict: "block", created_at: "6", graded_sha: "s6", reasoning: "regression exited non-zero and named NO failing test" },
+];
+const D5 = [...DELIVERED, "T-5", "T-6"];
 
 function git(cwd, args) {
   const r = spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8" });
@@ -155,7 +171,7 @@ async function run() {
   // --- C3: one cause per invocation -------------------------------------------------------------
   await arm("C3 triageNext files one cause", async () => {
     const repro = () => ({ head: "red", ship: "red", base: "green" });
-    const s = stubs();
+    const s = stubs({ ledger: [{ fingerprint: G }] });
     const first = await triageNext({ ...s, cycleId: CID, repro });
     assert.strictEqual(first.code, 0, "a cause nobody has triaged is exit 0");
     assert.deepStrictEqual(first.summary, { blocked: 3, named: 4, unnamed: 1, todo: 4 },
@@ -175,7 +191,7 @@ async function run() {
 
     // The ledger is what moves the pick to the next cause -- not a counter, not a re-run.
     const held = fingerprint(triageFinding({ test: "a.mjs", tickets: ["T-1", "T-2"], matrix: {} }));
-    const s2 = stubs({ ledger: [{ fingerprint: held }] });
+    const s2 = stubs({ ledger: [{ fingerprint: held }, { fingerprint: G }] });
     const second = await triageNext({ ...s2, cycleId: CID, repro });
     assert.strictEqual(second.code, 0);
     assert.strictEqual(second.summary.todo, 3, "a.mjs is held, three are left");
@@ -199,11 +215,59 @@ async function run() {
       `both prepare exits (0 and 3) must print the next command; found ${hits} in scripts/audit-run-review.js`);
   });
 
+  // --- C5: a block that names no test gets its cause --------------------------------------------
+  await arm("C5 gates and the unexplained residue", async () => {
+    assert.deepStrictEqual(redNames(C), ["e.mjs", "f.js"],
+      "the own-diff sentence's comma list is the third shape redNames reads");
+    assert.deepStrictEqual(gateNames("kickoff has no lane declaration | hygiene tripwire=red"),
+      ["kickoff-no-lanes", "hygiene-red"], "a verdict may state more than one gate");
+    assert.deepStrictEqual(gateNames("pin left"), [], "no gate wording, no gate");
+
+    assert.deepStrictEqual(causes(V, DELIVERED).gates, [{ gate: "unexplained", tickets: ["T-3"] }],
+      "T-3 states no gate and names no test, so it is filed as `unexplained`, not just counted");
+
+    const five = causes(V5, D5);
+    assert.strictEqual(five.unnamed, 2, "T-3 and T-6 name no test");
+    assert.deepStrictEqual(five.gates, [
+      { gate: "hygiene-red", tickets: ["T-5"] },
+      { gate: "suite-named-none", tickets: ["T-6"] },
+      { gate: "unexplained", tickets: ["T-3"] },
+    ], "most tickets first, then localeCompare -- and T-5 states a gate though it NAMES a test (D3)");
+
+    let calls = 0;
+    const repro = () => { calls++; return { head: "red", ship: "red", base: "green" }; };
+    const s = stubs({ verdicts: V5, delivered: D5 });
+    const first = await triageNext({ ...s, cycleId: CID, repro });
+    assert.strictEqual(first.code, 0);
+    assert.deepStrictEqual(first.summary, { blocked: 5, named: 4, unnamed: 2, todo: 7 },
+      "five live blocks name four tests; two name none; three gates and four tests are untriaged");
+    assert.strictEqual(calls, 0, "a gate is READ OFF the verdict (D2) -- it re-runs nothing");
+    assert.deepStrictEqual(s.posts.map(p => p.table), ["runner_before_images", "audit_findings"],
+      "the before-image is written BEFORE the append (§19v)");
+    const row = s.posts[1].body;
+    assert.strictEqual(row.locations[0].location, "runner_verdicts:hygiene-red",
+      "gates go first in the one queue (D1), most tickets first");
+    assert.strictEqual(row.locations[0].text,
+      "hygiene-red; read off the verdict, not re-run; blocks T-5");
+    assert.strictEqual(row.proposed_resolution, "finding only",
+      "nothing was re-run, so a gate never recommends a child ticket");
+
+    const gateHeld = five.gates.map(g => ({ fingerprint: fingerprint(gateFinding(g)) }));
+    const s2 = stubs({ verdicts: V5, delivered: D5, ledger: gateHeld });
+    const next = await triageNext({ ...s2, cycleId: CID, repro });
+    assert.strictEqual(next.summary.todo, 4, "the three gates are held, the four tests are left");
+    assert.strictEqual(calls, 1, "and the test half of the queue does re-run, once");
+    assert.strictEqual(next.finding.locations[0].text,
+      "own-diff; alone x3: head red, ship red, base green; blocks T-1, T-2, T-5",
+      "a.mjs now blocks three deliveries -- T-5 named it beside its gate");
+  });
+
   fs.rmSync(tmp, { recursive: true, force: true });
   if (failures.length) throw new Error(`${failures.length} arm(s) failed:\n  - ${failures.join("\n  - ")}`);
-  console.log("[AGT-497] block triage: 2 red-naming shapes, latest verdict per ticket, 3 trees x 3 runs, "
-    + "one cause filed per run with its before-image, next command on both prepare exits");
-  return ["names", "reproduce", "triage", "wired"];
+  console.log("[AGT-497] block triage: 3 red-naming shapes, latest verdict per ticket, 3 trees x 3 runs, "
+    + "one cause filed per run with its before-image, next command on both prepare exits, "
+    + "a block naming no test filed under its gate or as unexplained");
+  return ["names", "reproduce", "triage", "wired", "gates"];
 }
 
 selfRun(import.meta.url, run);

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// DeepBench v7.0.1136 | scripts/block-triage.js | AGT-497 -- a blocked delivery's red is re-run.
+// DeepBench v7.0.1137 | scripts/block-triage.js | AGT-497 -- a blocked delivery's red is re-run.
 //
 // FEATURE: AGT-497 -- THE BLOCK LOOP NAMES A TEST AND STOPS THERE, SO NO ROOT CAUSE IS EVER RECORDED.
 // Measured live 2026-11-30: 71 `delivered` tickets hold a `block` as their latest `runner_verdicts`
@@ -31,8 +31,9 @@
 //
 // WHAT IT DELIBERATELY DOES NOT DO (AGT-497 §7, and the cap waive is not permission to widen it):
 // tying a child ticket to its blocked parents, moving it up the pick, and closing the parents when
-// it ships are all left out -- each widens what an agent decides alone. Tickets whose block names
-// no test stay unexplained and are counted (`unnamed`) every run; `AGT-755` owns that half.
+// it ships are all left out -- each widens what an agent decides alone. A block that names no test
+// is filed under the gate its verdict states, or under `unexplained` when it states none; `AGT-755`
+// is the driver's own-claim bug and owns none of this.
 //
 // Usage:
 //   node scripts/block-triage.js --next --cycle-id=<uuid>
@@ -61,6 +62,25 @@ const FAIL_NAME = /\[FAIL\] ([\w.-]+\.m?js)(?![\w.-])/g;
 const MUST = "must answer for: ";
 const ABSENT = " (absent";
 const WHOLE_NAME = /^[\w.-]+\.m?js$/;
+// The comma lists a verdict names its red tests in: the verifier's absent-test sentence, and the
+// own-diff sentence (`... a file THIS DELIVERY CHANGED (a, b), so ...`) that `redNames` used to read
+// past -- 10 of the 15 blocks counted `unnamed` on 2026-11-30 named their red only in that shape.
+const LISTS = [[MUST, ABSENT], ["THIS DELIVERY CHANGED (", ")"]];
+// A block that names no test still usually STATES why it was blocked: these are the three gates the
+// record holds, matched on the verdict's own wording. A gate is read off the verdict and never
+// re-run (D2), so its finding is always `finding only` -- there is no matrix to read a cause from.
+export const GATES = [["kickoff-no-lanes", "kickoff has no lane declaration"],
+  ["suite-named-none", "named NO failing test"], ["hygiene-red", "hygiene tripwire=red"]];
+export const GATE_FACT = "a blocked delivery's verdict states this gate; no root cause is recorded";
+export function gateNames(reasoning) {
+  const text = String(reasoning ?? "");
+  return GATES.filter(([, s]) => text.includes(s)).map(([g]) => g);
+}
+export function gateFinding({ gate, tickets }) {
+  return { check_slug: "block-triage", kind: "other", confidence: "medium", governing_fact: GATE_FACT,
+    locations: [{ location: `runner_verdicts:${gate}`, text: `${gate}; read off the verdict, not re-run; blocks ${tickets.join(", ")}` }],
+    proposed_resolution: "finding only" };
+}
 
 // The one sentence every block-triage finding is filed against, so a second run on the same test is
 // `seen` rather than a weekly re-filing (audit-ledger.js's fingerprint is kind + locations + this).
@@ -75,10 +95,11 @@ export function redNames(reasoning) {
   const text = String(reasoning ?? "");
   const out = new Set();
   for (const m of text.matchAll(FAIL_NAME)) out.add(m[1]);
-  const at = text.indexOf(MUST);
-  if (at >= 0) {
-    const from = at + MUST.length;
-    const end = text.indexOf(ABSENT, from);
+  for (const [open, close] of LISTS) {
+    const at = text.indexOf(open);
+    if (at < 0) continue;
+    const from = at + open.length;
+    const end = text.indexOf(close, from);
     for (const part of text.slice(from, end >= 0 ? end : undefined).split(",")) {
       const name = part.trim();
       if (WHOLE_NAME.test(name)) out.add(name);
@@ -104,9 +125,19 @@ export function causes(verdicts, delivered) {
     .sort((a, b) => String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")));
 
   const byTest = new Map();
+  const byGate = new Map();
   let unnamed = 0;
   for (const v of blocks) {
     const names = redNames(v.reasoning);
+    // EVERY block, test named or not (D3): a verdict that states a gate is credited to it, and a
+    // block that states no gate AND names no test is `unexplained` -- filed, never just counted.
+    const gates = gateNames(v.reasoning);
+    for (const gate of gates.length ? gates : (names.length ? [] : ["unexplained"])) {
+      const e = byGate.get(gate) ?? { gate, tickets: [] };
+      const id = String(v.backlog_id);
+      if (!e.tickets.includes(id)) e.tickets.push(id);
+      byGate.set(gate, e);
+    }
     if (!names.length) { unnamed++; continue; }
     const at = String(v.created_at ?? "");
     for (const test of names) {
@@ -122,7 +153,9 @@ export function causes(verdicts, delivered) {
   const list = [...byTest.values()]
     .map(({ test, tickets, sha }) => ({ test, tickets, sha }))
     .sort((a, b) => b.tickets.length - a.tickets.length || a.test.localeCompare(b.test));
-  return { blocked: blocks.length, unnamed, causes: list };
+  const gateList = [...byGate.values()]
+    .sort((a, b) => b.tickets.length - a.tickets.length || a.gate.localeCompare(b.gate));
+  return { blocked: blocks.length, unnamed, causes: list, gates: gateList };
 }
 
 // Every page, until a short one. The three reads are whole-table: a cause is the newest verdict per
@@ -216,11 +249,17 @@ export async function triageNext({ get, post, cycleId, repro }) {
   const held = new Set(ledger.map(r => String(r?.fingerprint ?? "")));
   // The fingerprint is computed over an EMPTY matrix on purpose: it depends on the kind, the
   // location and FACT alone, so "has this test been triaged" is answerable without re-running it.
-  const todo = found.causes.filter(c => !held.has(fingerprint(triageFinding({ ...c, matrix: {} }))));
+  // Gates go FIRST in the one queue (D1): a gate costs no test run at all, so the cheap half of the
+  // record is cleared before an invocation spends six runs on a named test. Still one finding a run.
+  const gateTodo = (found.gates ?? []).filter(g => !held.has(fingerprint(gateFinding(g))));
+  const todo = [...gateTodo,
+    ...found.causes.filter(c => !held.has(fingerprint(triageFinding({ ...c, matrix: {} }))))];
   const summary = { blocked: found.blocked, named: found.causes.length, unnamed: found.unnamed, todo: todo.length };
   if (!todo.length) return { code: 3, summary, finding: null };
 
-  const finding = triageFinding({ ...todo[0], matrix: await repro(todo[0]) });
+  const finding = todo[0].gate
+    ? gateFinding(todo[0])
+    : triageFinding({ ...todo[0], matrix: await repro(todo[0]) });
   await ingestFindings({
     findings: [finding], foundBy: `auditor:block-triage:${cycleId}`, findingType: "defect",
     cycleId, apply: true, get, post,
