@@ -1507,6 +1507,7 @@ async function applyList(args) {
   }
   const notes = runLine(list, rows);
   const cyc = await rest(base, key, "POST", "runner_cycles", {
+    est_tokens_qa: 0,
     started_at: startedAt,
     ended_at: new Date().toISOString(),
     stamp: "session victoria-reorg",

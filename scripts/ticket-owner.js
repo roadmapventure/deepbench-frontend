@@ -1798,7 +1798,7 @@ export async function applyPlan(base, key, plan, { cycleId, sessionName, now, ju
 // parent's is the only honest answer to a NOT NULL column (`model` is non-null on all 446 rows).
 // Reading it also proves the cycle id addresses a real row before a second row is written against
 // it -- a nightly row attributed to a cycle that does not exist is worse than no row.
-async function recordNightly(base, key, { cycleId, startedAt, line, applied, judged }) {
+async function recordNightly(base, key, { cycleId, startedAt, line, applied, judged, devTokens }) {
   const parent = await rest(base, key, `runner_cycles?id=eq.${cycleId}&select=model`, {}, "record cycle");
   if (!Array.isArray(parent) || parent.length !== 1) {
     fail(`record cycle: parent cycle ${cycleId} not found`);
@@ -1814,6 +1814,8 @@ async function recordNightly(base, key, { cycleId, startedAt, line, applied, jud
       model: parent[0].model,
       outcome: "shipped",
       item_id: null,
+      est_tokens_dev: devTokens,
+      est_tokens_qa: 0,
       notes: nightlyNotes(line, applied, judged),
     }),
   }, "record cycle");
@@ -2036,7 +2038,7 @@ async function judgePassTwo({ argv, nightly, cycleId, answerArg, stateFile, dryR
   };
   if (nightly !== undefined) {
     const row = await recordNightly(base, key, {
-      cycleId, startedAt: state.started_at, line: censusLine(result), applied, judged,
+      cycleId, startedAt: state.started_at, line: censusLine(result), applied, judged, devTokens: t.total,
     });
     out.nightly = { cycle: row.id, notes: row.notes };
   }
@@ -2242,7 +2244,7 @@ async function main() {
     // the write pass would let a failed pass look like a finished night and lock the next cycle
     // out until tomorrow -- exit 2 anywhere above this line writes no cycle row at all.
     if (nightly !== undefined) {
-      const row = await recordNightly(base, key, { cycleId, startedAt, line: censusLine(result), applied });
+      const row = await recordNightly(base, key, { cycleId, startedAt, line: censusLine(result), applied, devTokens: 0 });
       out.nightly = { cycle: row.id, notes: row.notes };
     }
   }

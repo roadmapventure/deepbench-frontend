@@ -476,6 +476,7 @@ async function writeCycle({ startedAt, outcome, notes, tokens, cycleId }) {
       outcome,
       item_id: null,
       est_tokens_dev: tokens,
+      est_tokens_qa: 0,
       notes: `${NOTES_PREFIX} — ${notes}`,
     }),
   });

@@ -4087,9 +4087,9 @@ DELTAS, never a session total (`v7.0.532`). Write `tokens_basis: get_session` in
 each reading afresh (`AGT-321`): a missed reading 1 takes reading 2's value; `notes` says
 `tokens_split: unmeasured`. Every NULL carries its reason:
 `node scripts/token-reading.js --close --r0=<n|unmeasured> --r1=<file|missed> --r2=<file>`; tool unavailable → both NULL,
-never a number. Why measured and not estimated: `SES-409` read **15.27M** tokens on the session that
-had been estimating **≤900,000** — the estimate was off by better than an order of magnitude, and
-every budget card downstream inherited it), plus outcome and push SHA. The briefing's budget cards
+never a number. NULL: write what `node scripts/transcript-reading.js --from=<start|chain
+predecessor's ended_at> --mid=<reading 1's time>` prints (`AGT-828`); `--to=<ended_at>` fills a
+closed NULL row this session ran. `SES-409` read **15.27M**), plus outcome and push SHA. The briefing's budget cards
 show the dev/QA split on both tracks, the runner's token use broken down by model, and John's
 latest reading + calibration; the reading-entry card (three percentages + save) must be on
 every rebuild. **The page's shape is now the LOCKED SECTION ORDER in `briefing-page.md`
