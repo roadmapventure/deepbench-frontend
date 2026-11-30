@@ -2041,8 +2041,8 @@ below are the whole of steps (2) and (3) together. Nothing to remember, nothing 
 -- (1) Class the top of the queue ONLY if it has never been served-classed. `supports_class IS NULL`
 --     is the whole precondition: a ticket The Prioritizer has already ruled on is not re-ruled by a
 --     cycle, and re-ruling one would overwrite a standing ruling with a cheaper one.
---     Run it through the executor, capability `classify-ticket`, agent `prioritizer` — never by
---     hand, and never with a prompt this file composes.
+--     Run `node scripts/classify-ticket.js --ticket=<ID> --cycle=<uuid>`; exit 3:
+--     prompt as `prioritizer`, re-run `--answer=<file>`; never by hand.
 -- (2) Read the order. The pick is the FIRST ROW.
 SELECT * FROM public.prime_directive_queue();
 ```
