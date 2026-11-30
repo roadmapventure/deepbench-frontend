@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1135 | scripts/audit-suite-reds.js | AGT-474 -- a finding's text carries the failure's body
 // DeepBench v7.0.793 | scripts/audit-suite-reds.js | AGT-391 -- the full suite's reds become findings.
 //
 // WHY. Since AGT-391 a build runs only its related test set (scripts/related-tests.js), so a test that
@@ -34,6 +35,14 @@ export const RESOLUTION = "repair ticket for the Development Manager";
 export const DEFAULT_FOUND_BY = "auditor:routine:suite";
 export const TEXT_MAX = 200;
 
+export const BODY_MAX = 2000;
+export const endMark = file => `  [END] ${file}`;
+export function bodyText(msg) {
+  const raw = String(msg);
+  if (!raw.includes("\n")) return raw.slice(0, TEXT_MAX);
+  return raw.split("\n").map(l => l.trim()).filter(Boolean).map(l => l.slice(0, TEXT_MAX)).join(" | ").slice(0, BODY_MAX);
+}
+
 const FAIL_RE = /^\s*\[FAIL\] (\S+) -- (.*)$/;
 const SUMMARY_RE = /^regression suite: \d+\/\d+ passed\s*$/m;
 
@@ -49,7 +58,7 @@ export function suiteRedFinding(file, msg) {
     check_slug: CHECK_SLUG,
     kind: "other",
     family: "service",
-    locations: [{ location: `tests/regression/${file}`, text: String(msg).slice(0, TEXT_MAX) }],
+    locations: [{ location: `tests/regression/${file}`, text: bodyText(msg) }],
     governing_fact: GOVERNING_FACT,
     confidence: "high",
     proposed_resolution: RESOLUTION,
@@ -62,11 +71,16 @@ export function suiteReds(text) {
   if (!SUMMARY_RE.test(s)) return { ok: false, findings: null };
   const findings = [];
   const seen = new Set();
-  for (const line of s.split("\n")) {
-    const m = line.match(FAIL_RE);
-    if (!m || seen.has(m[1])) continue;
+  const lines = s.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(FAIL_RE);
+    if (!m) continue;
+    const end = lines.indexOf(endMark(m[1]), i + 1);
+    const msg = end === -1 ? m[2] : [m[2], ...lines.slice(i + 1, end)].join("\n");
+    if (end !== -1) i = end;
+    if (seen.has(m[1])) continue;
     seen.add(m[1]);
-    findings.push(suiteRedFinding(m[1], m[2]));
+    findings.push(suiteRedFinding(m[1], msg));
   }
   return { ok: true, findings };
 }

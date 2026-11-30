@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1135 | tests/regression/run-all.js | AGT-474 -- an [END] <file> line closes a multi-line failure
 // DeepBench v7.0.888 | tests/regression/run-all.js | AGT-428 -- DIR's commit count read before the first import and after the last test; a change is REPORTED
 // DeepBench v7.0.876 | tests/regression/run-all.js | AGT-304 slice 16 -- fetch restored per test beside the env restore
 // DeepBench v7.0.793 | tests/regression/run-all.js | AGT-391 -- `--only=<csv>` / `--only-from=<file>`
@@ -263,6 +264,7 @@ async function runSuite(transport) {
       } else {
         failCount++;
         console.log(`  [FAIL] ${file} -- ${e.message}`);
+        if (String(e.message).includes("\n")) console.log(`  [END] ${file}`);
       }
     }
     // SES-215, and OUTSIDE the try/catch on purpose: a test that threw still owns whatever it wrote
