@@ -1,0 +1,210 @@
+// DeepBench v7.0.1136 | tests/regression/agt-497-triage.test.mjs | AGT-497
+// FEATURE: AGT-497 -- A BLOCKED DELIVERY'S RED IS RE-RUN. Kickoff:
+// docs/kickoffs/v7.0.1136-AGT-497-block-triage-reproduce.md §5 tasks 1-3 and §6.
+//
+// FOUR ARMS, ALL OFFLINE -- no credentials, no network, no write to working data (pattern:76):
+//   C1 PURE -- redNames() reads both of the suite's own red-naming shapes and NOTHING else; causes()
+//      takes ONE verdict per ticket (its latest), so a ticket blocked and later approved is not a
+//      live block. CONTROL: counting every `block` row instead of the latest answers 4, not 3.
+//   C2 THREE TREES, FOR REAL -- a throwaway `git init` fixture with three commits and three
+//      one-line tests. THIS IS THE DISCRIMINATOR (§6.1): `own` is green at HEAD, red at the ship
+//      and green at its parent, and `new` is absent at the parent -- so a reproduce() that read the
+//      verdict's text, or ran ONE tree, gets `own` and `new` wrong. Both scratch worktrees are
+//      gone afterwards (`git worktree list` is one line).
+//   C3 THE ONE CAUSE PER RUN -- triageNext() against stubs: the summary counts, the before-image
+//      BEFORE the append (§19v), the found_by, the matrix text, and the ledger's fingerprint moving
+//      the pick to the next cause. No delivered rows is exit 3 and zero posts.
+//   C4 WIRED -- scripts/audit-run-review.js hands the next command on BOTH of its prepare exits.
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { selfRun } from "./_lib/self-run.js";
+import { fingerprint } from "../../scripts/audit-ledger.js";
+import { causeFor, causes, redNames, reproduce, triageFinding, triageNext } from "../../scripts/block-triage.js";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const RUNREVIEW = path.join(ROOT, "scripts", "audit-run-review.js");
+const CID = "57189af7-ccd0-472e-a22d-7e51b482f09c";
+const NEXT_CMD = "--next --cycle-id=${cycleId}";
+
+const A = "[FAIL] a.mjs -- x | [FAIL] lines of | [FAIL] b.js -- y";
+const B = "must answer for: c.mjs, d.js (absent). [FAIL] a.mjs -- z";
+const V = [
+  { backlog_id: "T-1", verdict: "block", created_at: "1", graded_sha: "s1", reasoning: A },
+  { backlog_id: "T-2", verdict: "block", created_at: "2", graded_sha: "s2", reasoning: B },
+  { backlog_id: "T-3", verdict: "block", created_at: "3", graded_sha: "s3", reasoning: "pin left" },
+  { backlog_id: "T-4", verdict: "block", created_at: "1", graded_sha: "s4", reasoning: A },
+  { backlog_id: "T-4", verdict: "approve", created_at: "5", graded_sha: "s4", reasoning: A },
+];
+const DELIVERED = ["T-1", "T-2", "T-3", "T-4"];
+
+function git(cwd, args) {
+  const r = spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8" });
+  if (r.status !== 0) throw new Error(`git ${args.join(" ")} exited ${r.status}: ${(r.stderr || "").trim()}`);
+  return r.stdout;
+}
+
+// A test is one line, so the fixture measures the harness and never the test's own content.
+function writeTest(repo, name, code) {
+  const dir = path.join(repo, "tests", "regression");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, name), `process.exit(${code});\n`, "utf8");
+}
+
+function commit(repo, message) {
+  git(repo, ["add", "-A"]);
+  git(repo, ["-c", "user.email=agt497@deepbench.test", "-c", "user.name=AGT-497", "commit", "-m", message]);
+  return git(repo, ["rev-parse", "HEAD"]).trim();
+}
+
+// `get` answers by table and ignores the paging suffix; `post` collects. Nothing here reaches a
+// network, so the arm runs in every environment, credentials or not.
+function stubs({ verdicts = V, delivered = DELIVERED, ledger = [] } = {}) {
+  const posts = [];
+  const get = async q => {
+    if (q.startsWith("runner_verdicts?")) return verdicts;
+    if (q.startsWith("backlog_items?")) return delivered.map(backlog_id => ({ backlog_id }));
+    if (q.startsWith("audit_findings?")) return ledger;
+    throw new Error(`stub get has no answer for ${q}`);
+  };
+  const post = async (table, body) => { posts.push({ table, body }); };
+  return { get, post, posts };
+}
+
+async function run() {
+  const failures = [];
+  const arm = async (name, fn) => {
+    try { await fn(); console.log(`    [arm ${name}] ok`); }
+    catch (e) { failures.push(`${name}: ${e.message}`); console.log(`    [arm ${name}] FAIL -- ${e.message}`); }
+  };
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "agt497-"));
+
+  // --- C1: the names, and one verdict per ticket ----------------------------------------------
+  await arm("C1 redNames and causes", async () => {
+    assert.deepStrictEqual(redNames(A), ["a.mjs", "b.js"],
+      "both [FAIL] names, and `[FAIL] lines of` names no file -- the token must be a whole .js/.mjs");
+    assert.deepStrictEqual(redNames(B), ["a.mjs", "c.mjs", "d.js"],
+      "the must-answer-for comma list ends at ` (absent`, and the [FAIL] name joins it");
+    assert.deepStrictEqual(redNames("nothing red here"), [], "no shape, no names");
+
+    const got = causes(V, DELIVERED);
+    assert.strictEqual(got.blocked, 3, "T-4's latest verdict is approve, so three tickets are blocked");
+    assert.strictEqual(got.unnamed, 1, "T-3's reasoning names no test");
+    assert.deepStrictEqual(got.causes.map(c => c.test), ["a.mjs", "b.js", "c.mjs", "d.js"],
+      "most tickets first, then localeCompare");
+    assert.deepStrictEqual(got.causes[0], { test: "a.mjs", tickets: ["T-1", "T-2"], sha: "s2" },
+      "a.mjs blocks two tickets and carries its NEWEST verdict's sha");
+
+    // CONTROL: the latest-per-ticket rule is what this arm reads. Counting every `block` row
+    // answers 4 and credits a.mjs with T-4, a ticket that was approved.
+    const everyBlock = V.filter(v => v.verdict === "block");
+    assert.strictEqual(everyBlock.length, 4, "control: four block rows exist, three are live blocks");
+    assert.ok(!got.causes[0].tickets.includes("T-4"), "control: T-4 must not be credited to a.mjs");
+  });
+
+  // --- C2: three trees, a real git fixture -----------------------------------------------------
+  await arm("C2 reproduce over three trees", async () => {
+    const repo = path.join(tmp, "repo");
+    fs.mkdirSync(repo, { recursive: true });
+    git(repo, ["init", "-q"]);
+    writeTest(repo, "own.mjs", 0);
+    writeTest(repo, "old.mjs", 1);
+    commit(repo, "c1");
+    writeTest(repo, "own.mjs", 1);
+    writeTest(repo, "new.mjs", 1);
+    const ship = commit(repo, "c2 the ship");
+    writeTest(repo, "own.mjs", 0);
+    commit(repo, "c3");
+
+    const legs = (test, sha, slot) => reproduce({
+      repo, test, sha, scratch: fs.mkdtempSync(path.join(tmp, `s-${slot}-`)), runs: 2,
+    });
+
+    const own = legs("own.mjs", ship, "own");
+    assert.deepStrictEqual(own, { head: "green", ship: "red", base: "green" },
+      "own.mjs: fixed at HEAD, red at the ship, green at its parent");
+    assert.strictEqual(causeFor(own), "own-diff", "red at the sha and green at its parent is the build's own diff");
+
+    const old = legs("old.mjs", ship, "old");
+    assert.deepStrictEqual(old, { head: "red", ship: "red", base: "red" }, "old.mjs was already red");
+    assert.strictEqual(causeFor(old), "standing", "red in all three trees is somebody else's breakage");
+
+    const neu = legs("new.mjs", ship, "new");
+    assert.deepStrictEqual(neu, { head: "red", ship: "red", base: "absent" },
+      "new.mjs did not exist at the parent commit");
+    assert.strictEqual(causeFor(neu), "own-diff", "absent at the parent counts as the build's own diff");
+
+    const gone = legs("own.mjs", "0".repeat(40), "gone");
+    assert.deepStrictEqual(gone, { head: "green", ship: "unreachable", base: "unreachable" },
+      "a sha this clone cannot reach is `unreachable`, never a pass");
+    assert.strictEqual(causeFor(gone), "ship-not-run", "and the cause says the ship was not run");
+
+    assert.strictEqual(causeFor({ head: "red", ship: "green", base: "red" }), "green-alone",
+      "green at the ship when run alone: the red lived in the suite run");
+    assert.strictEqual(causeFor({ head: "varies", ship: "red", base: "red" }), "varies",
+      "a leg that disagreed with itself cannot evidence any other cause");
+
+    const list = git(repo, ["worktree", "list"]).trim().split("\n").filter(Boolean);
+    assert.strictEqual(list.length, 1, `every scratch worktree is removed; got ${list.length} lines`);
+  });
+
+  // --- C3: one cause per invocation -------------------------------------------------------------
+  await arm("C3 triageNext files one cause", async () => {
+    const repro = () => ({ head: "red", ship: "red", base: "green" });
+    const s = stubs();
+    const first = await triageNext({ ...s, cycleId: CID, repro });
+    assert.strictEqual(first.code, 0, "a cause nobody has triaged is exit 0");
+    assert.deepStrictEqual(first.summary, { blocked: 3, named: 4, unnamed: 1, todo: 4 },
+      "three blocked deliveries name four tests between them; one names none; four are untriaged");
+    assert.deepStrictEqual(s.posts.map(p => p.table), ["runner_before_images", "audit_findings"],
+      "the before-image is written BEFORE the append (§19v)");
+    const row = s.posts[1].body;
+    assert.strictEqual(row.found_by, `auditor:block-triage:${CID}`, "attributed to this capability and this cycle");
+    assert.strictEqual(row.cycle_id, CID, "and to the cycle, never a session");
+    assert.strictEqual(row.check_slug, "block-triage");
+    assert.strictEqual(row.locations[0].location, "tests/regression/a.mjs", "the most-blocking test goes first");
+    assert.strictEqual(row.locations[0].text,
+      "own-diff; alone x3: head red, ship red, base green; blocks T-1, T-2",
+      "the finding carries the cause AND the matrix it was read from");
+    assert.strictEqual(row.proposed_resolution, "fix now: one child ticket",
+      "two deliveries blocked and still red at HEAD earns a child ticket");
+
+    // The ledger is what moves the pick to the next cause -- not a counter, not a re-run.
+    const held = fingerprint(triageFinding({ test: "a.mjs", tickets: ["T-1", "T-2"], matrix: {} }));
+    const s2 = stubs({ ledger: [{ fingerprint: held }] });
+    const second = await triageNext({ ...s2, cycleId: CID, repro });
+    assert.strictEqual(second.code, 0);
+    assert.strictEqual(second.summary.todo, 3, "a.mjs is held, three are left");
+    assert.strictEqual(second.finding.locations[0].location, "tests/regression/b.js", "the next cause is b.js");
+    assert.strictEqual(second.finding.proposed_resolution, "finding only",
+      "one blocked delivery is a finding, not a child ticket");
+
+    const s3 = stubs({ delivered: [] });
+    const none = await triageNext({ ...s3, cycleId: CID, repro });
+    assert.strictEqual(none.code, 3, "no delivered ticket, nothing to triage");
+    assert.strictEqual(none.finding, null);
+    assert.deepStrictEqual(none.summary, { blocked: 0, named: 0, unnamed: 0, todo: 0 });
+    assert.strictEqual(s3.posts.length, 0, "exit 3 writes nothing and runs nothing");
+  });
+
+  // --- C4: wired into both prepare exits --------------------------------------------------------
+  await arm("C4 audit-run-review hands the next command twice", async () => {
+    const src = fs.readFileSync(RUNREVIEW, "utf8");
+    const hits = src.split(NEXT_CMD).length - 1;
+    assert.strictEqual(hits, 2,
+      `both prepare exits (0 and 3) must print the next command; found ${hits} in scripts/audit-run-review.js`);
+  });
+
+  fs.rmSync(tmp, { recursive: true, force: true });
+  if (failures.length) throw new Error(`${failures.length} arm(s) failed:\n  - ${failures.join("\n  - ")}`);
+  console.log("[AGT-497] block triage: 2 red-naming shapes, latest verdict per ticket, 3 trees x 3 runs, "
+    + "one cause filed per run with its before-image, next command on both prepare exits");
+  return ["names", "reproduce", "triage", "wired"];
+}
+
+selfRun(import.meta.url, run);
+export default run;

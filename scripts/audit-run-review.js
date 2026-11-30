@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1136 | scripts/audit-run-review.js | AGT-497 -- every --prepare, exit 0 AND
+// exit 3, now ends by handing the reader the NEXT command: block-triage.js re-runs one test a
+// blocked delivery named red, in three trees, and files what it finds. The reviewer never had to
+// go looking for the follow-up, which is the same reasoning AGT-593 applied to the unreviewed line
+// directly below each of these two prints.
+//
 // DeepBench v7.0.969 | scripts/audit-run-review.js | AGT-593 -- the week's unreviewed cycles; the stamp
 // FEATURE: AGT-593 -- (7e) REVIEWS THE ONE CYCLE IT IS HANDED, SO THE OTHERS WERE NEVER PICKED UP.
 // Measured live 2026-11-06 (tree 005ad22): of 51 closed reviewable cycles this ISO week, 41 carried
@@ -293,6 +299,7 @@ async function doPrepare({ cycleId, out }, get, rpc, post) {
   const unreviewed = await unreviewedPredecessors(cycleId, get);
   if (gate.code === 3) {
     console.log(`audit-run-review: nothing to review -- ${gate.reason}. No file written, no cost.`);
+    console.log(`next: node scripts/block-triage.js --next --cycle-id=${cycleId}`);
     console.log(unreviewedLine(unreviewed));
     return 3;
   }
@@ -306,6 +313,7 @@ async function doPrepare({ cycleId, out }, get, rpc, post) {
     + `${doc.service.length} open service, ${doc.flow.length} flow (${outcomes.filed.written} filed, `
     + `${outcomes.filed.summary.seen} seen), ${doc.items.length} items, ${doc.verdicts.length} verdicts, ${doc.ci.length} ci, `
     + `${doc.filings.length} filings, ${doc.prior.length} prior fingerprints`);
+  console.log(`next: node scripts/block-triage.js --next --cycle-id=${cycleId}`);
   console.log(unreviewedLine(unreviewed));
   return 0;
 }
