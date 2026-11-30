@@ -1,0 +1,1754 @@
+{
+  "week": "2026-W49",
+  "found_by": "auditor:judgment:claude-fable-5-2 + auditor:board-checks + auditor:headroom-checks + auditor:cleanse-checks + auditor:private-scan + auditor:root-age + auditor:routine:board-health + auditor:routine:work-quality + auditor:routine:advisor + check-routine-prompt:auditor + check-routine-prompt:runner + check-routine-prompt:runner + auditor:routine:suite",
+  "findings": [
+    {
+      "kind": "stale-or-irrelevant",
+      "check_slug": "config-outdated-fact",
+      "locations": [
+        {
+          "location": "docs/ARCHITECTURE.md:1226",
+          "text": "Full roster (all 21 agents) — `capabilities`/`skill_profiles`/`agent_capability_assignments` + `agents` table competency fields"
+        },
+        {
+          "location": "docs/ARCHITECTURE.md:3039",
+          "text": "175 Skills, 76 Capabilities, held almost entirely\n  by the 30 seeded agents."
+        }
+      ],
+      "governing_fact": "The number of agents on the roster: one line of the architecture doc says 21, another says 30 seeded agents.",
+      "confidence": "medium",
+      "proposed_resolution": "The live agents table should win, per docs/ARCHITECTURE.md:594 (\"read the live table for the roster; no count is copied here\", corrected 2026-07-15); drop \"all 21 agents\" from line 1226. Unsure whether \"seeded\" and \"full roster\" count the same set.",
+      "found_by": "auditor:judgment:claude-fable-5-2",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "contradiction",
+      "check_slug": "config-disagrees",
+      "locations": [
+        {
+          "location": "docs/runbooks/session-decisions.md:61",
+          "text": "a Selfbuild ticket filed on or after 2026-08-21 with no rationale is **never picked** — not by the\n  drain, not by the pre-boot gate — until one is written."
+        },
+        {
+          "location": "governance_rules/M5-03",
+          "text": "a ticket filed on or after 2026-08-21 with no scope rationale is not promoted out of the bucket and is never picked."
+        },
+        {
+          "location": "claude-config:memory/C--Projects/reference-cloud-runner-routine.md:53",
+          "text": "MCP POC's AGT-162..165 had NULL scope_rationale so the pick path could never pick them — fixed (decision, before-images)."
+        },
+        {
+          "location": "claude-config:memory/C--Projects/project-ticket-routing-poc-1106.md:13",
+          "text": "AGT-608/609/610 (filed 11-04/05 by session routine-review-1104 straight into Tooling / Dev Manager Capabilities) were unpickable — no scope_rationale and no Victoria grade."
+        }
+      ],
+      "governing_fact": "Which tickets go unpicked without a scope_rationale: the runbook says Selfbuild tickets only; rule M5-03 says any ticket filed on or after 2026-08-21, and memory records MCP POC and Tooling tickets unpickable for it.",
+      "confidence": "low",
+      "proposed_resolution": "governance_rules/M5-03 should win (SES-295, 2026-09-02, the promotion criterion): docs/runbooks/session-decisions.md:61 and its filing INSERT comment should state the rule's scope. I am unsure whether \"Selfbuild\" there is meant to cover MCP POC and Tooling; if it is, this is wording only and not a defect.",
+      "found_by": "auditor:judgment:claude-fable-5-2",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "contradiction",
+      "check_slug": "config-memory-vs-memory",
+      "locations": [
+        {
+          "location": "claude-config:memory/C--Projects/feedback-memory-repo-sync.md:16",
+          "text": "**One-time backlog, not the ongoing discipline itself:** a full sweep of every existing memory file against the current, fully-rewritten `ARCHITECTURE.md`/`SCREEN-INVENTORY.md` hasn't been done — only a targeted check of the 6 files judged most likely affected (2026-07-17). The exhaustive version of that catch-up pass is tracked in the DeepBench repo itself as `SES-002` (`docs/FEATURES.md`), which explicitly includes \"Claude's own memory\" in its scope — sequenced after `SES-001` so it isn't sweeping against a still-forming model. This memory's job is preventing *new* drift going forward; `SES-002` is for clearing the *existing* backlog."
+        },
+        {
+          "location": "claude-config:memory/C--Projects/project-nigp-migration.md:25",
+          "text": "*(The four S-BENCH-01 design questions once parked here — Michelle's photo, system prompt, training flow, and session split — were all resolved when S-BENCH-01 shipped 2026-06-19. Removed 2026-07-23, `SES-002` sweep.)*"
+        },
+        {
+          "location": "claude-config:memory/C--Projects/feedback-skills-are-the-differentiator.md:17",
+          "text": "(A previously-noted staleness here — §19e's ownership-broker table marking Michelle's broker \"🔶 Kickoff written, not built\" — has since been corrected; it now reads \"✅ Built (`S-ARCH-PM-BROKER-01`)\". Verified 2026-07-23, `SES-002` sweep. Nothing to fix.)"
+        }
+      ],
+      "governing_fact": "Whether the SES-002 sweep of Claude's memory files has been run: one file says it hasn't been done, while other memory files carry corrections dated 2026-07-23 from that sweep.",
+      "confidence": "medium",
+      "proposed_resolution": "The dated 2026-07-23 `SES-002` sweep entries should win, since they are the later record and appear across the memory folder; feedback-memory-repo-sync.md:16 is the stale side. I could not see SES-002's own row in docs/FEATURES.md, so confirm its status there before you rule the sweep complete rather than only started.",
+      "found_by": "auditor:judgment:claude-fable-5-2",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "duplicate",
+      "check_slug": "config-memory-vs-memory",
+      "locations": [
+        {
+          "location": "claude-config:memory/C--Projects/project-apple-demo.md:24",
+          "text": "**Placement (updated 2026-07-23, `SES-002` sweep):** the screen is now **Channel Intelligence** (screen code `CHI`), renamed from \"Market Intelligence\" then from the interim \"Channel Sales Intelligence\" (`MI-46`), currently served at `/` (marked *temporary* in `docs/SCREEN-INVENTORY.md`). The old \"third tab of Work | Bench | Market Intelligence\" framing is retired — navigation is now a four-area taxonomy (Home / Work / Bench / Platform). Read `docs/SCREEN-INVENTORY.md` for current placement rather than trusting this line. The underlying file is still `MarketIntelligenceScreen.jsx` — a deliberately lagging filename, not a bug."
+        },
+        {
+          "location": "claude-config:memory/C--Projects/project-mi-screen-layout.md:11",
+          "text": "The **Channel Intelligence** screen — screen code `CHI`, renamed from \"Market Intelligence\" then from the interim \"Channel Sales Intelligence\" (`MI-46`); the file is still `MarketIntelligenceScreen.jsx`, a deliberately lagging filename per `docs/SCREEN-INVENTORY.md`, and `docs/APPLE-AGENT-1-v5-DESIGN.md` is its spec — has a fixed 3-column meaning (column semantics below re-verified as accurate 2026-07-23, `SES-002` sweep; only the screen name was stale):"
+        }
+      ],
+      "governing_fact": "The screen's current name, code and rename history (Channel Intelligence, `CHI`, `MI-46`, lagging filename `MarketIntelligenceScreen.jsx`) is stated in two memory files.",
+      "confidence": "medium",
+      "proposed_resolution": "docs/SCREEN-INVENTORY.md should win as the single home: both passages already defer to it, and project-apple-demo.md:24 says to read it \"rather than trusting this line\" (2026-07-23 `SES-002` sweep). Within memory, project-mi-screen-layout.md:11 should keep the naming and project-apple-demo.md:24 should point to it.",
+      "found_by": "auditor:judgment:claude-fable-5-2",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "board-repeat-worked",
+      "kind": "other",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-237",
+          "text": "7 cycles (streak cap 4); status partial"
+        }
+      ],
+      "governing_fact": "A ticket the runner has cycled at least chain_max_noship_streak times without reaching done or removed is being re-worked without shipping.",
+      "confidence": "high",
+      "proposed_resolution": "Read the ticket's cycles and decide: re-scope it, split it, or remove it -- do not queue it again unchanged.",
+      "found_by": "auditor:board-checks",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "board-repeat-worked",
+      "kind": "other",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-251",
+          "text": "8 cycles (streak cap 4); status open"
+        }
+      ],
+      "governing_fact": "A ticket the runner has cycled at least chain_max_noship_streak times without reaching done or removed is being re-worked without shipping.",
+      "confidence": "high",
+      "proposed_resolution": "Read the ticket's cycles and decide: re-scope it, split it, or remove it -- do not queue it again unchanged.",
+      "found_by": "auditor:board-checks",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "board-repeat-worked",
+      "kind": "other",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-471",
+          "text": "4 cycles (streak cap 4); status open"
+        }
+      ],
+      "governing_fact": "A ticket the runner has cycled at least chain_max_noship_streak times without reaching done or removed is being re-worked without shipping.",
+      "confidence": "high",
+      "proposed_resolution": "Read the ticket's cycles and decide: re-scope it, split it, or remove it -- do not queue it again unchanged.",
+      "found_by": "auditor:board-checks",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "board-repeat-worked",
+      "kind": "other",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-570",
+          "text": "4 cycles (streak cap 4); status delivered"
+        }
+      ],
+      "governing_fact": "A ticket the runner has cycled at least chain_max_noship_streak times without reaching done or removed is being re-worked without shipping.",
+      "confidence": "high",
+      "proposed_resolution": "Read the ticket's cycles and decide: re-scope it, split it, or remove it -- do not queue it again unchanged.",
+      "found_by": "auditor:board-checks",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "config-headroom",
+      "kind": "other",
+      "finding_type": "gap",
+      "locations": [
+        {
+          "location": "governance/runner-cycle.md",
+          "text": "bytes=380973 bar=380980 free=6 pct_used=100.00 prev_week=2026-W46 prev_bytes=380973 delta=+0"
+        }
+      ],
+      "governing_fact": "A governance surface under a byte bar must keep measurable room under it: a bar discovered by the build that trips it is a stop with no warning in front of it. The bar on this surface is 380980 B, exclusive (bytes must stay strictly under it).",
+      "confidence": "high",
+      "proposed_resolution": "nearly full: 6 B free is under the 19049 B warning floor (5% of the 380980 B bar). Cut bytes from the surface, or move a section to its own home -- never raise the bar.",
+      "found_by": "auditor:headroom-checks"
+    },
+    {
+      "check_slug": "config-sensor-gap",
+      "kind": "other",
+      "finding_type": "gap",
+      "locations": [
+        {
+          "location": "governance/headroom-sensor",
+          "text": "last_recorded=2026-W46 expected=2026-W48 this_week=2026-W49"
+        }
+      ],
+      "governing_fact": "The weekly sensor must leave a record every week: a growth series with a hole in it reports a surface that has been growing for a month as brand new. The newest week in docs/audits/headroom-history.json is 2026-W46, and last week was 2026-W48.",
+      "confidence": "high",
+      "proposed_resolution": "Read why the Auditor did not run, or did not reach --record, in the missing week and file that cause; the series resumes on the next --record and the skipped weeks stay permanently absent.",
+      "found_by": "auditor:headroom-checks"
+    },
+    {
+      "check_slug": "cleanse-superseded",
+      "kind": "stale-or-irrelevant",
+      "finding_type": "proposal",
+      "locations": [
+        {
+          "location": "docs/runbooks/runner-cycle.md",
+          "text": "blocks=11 reclaim=11499 lines=1070,1110,2119,2584,2687,2737,4066,4103,4106,4113,4711 rules=B23,B24,B25,B26,B28,B29,B34,B35,B7"
+        }
+      ],
+      "governing_fact": "A governed document must not carry a block whose only citations are rules the registry has moved off live: a passage leaning on a superseded statement reads as current governance and spends room the live statements need.",
+      "confidence": "medium",
+      "proposed_resolution": "A ticket reads this proposal and makes the cut, with the before-image a governed edit owes; this pass edits no governed document unattended.",
+      "found_by": "auditor:cleanse-checks"
+    },
+    {
+      "check_slug": "cleanse-dead-pin",
+      "kind": "stale-or-irrelevant",
+      "finding_type": "proposal",
+      "locations": [
+        {
+          "location": "tests/regression/agt-184-ledger-orphan.test.mjs:ORPHAN_CYCLE",
+          "text": "pin=ORPHAN_CYCLE reads=0 reclaim=67"
+        }
+      ],
+      "governing_fact": "A pin in the regression suite must be read by the suite: an upper-case literal no test reads guards nothing, and a guard nobody consults is bytes claiming to be a bar.",
+      "confidence": "medium",
+      "proposed_resolution": "A ticket reads this proposal and makes the cut, with the before-image a governed edit owes; this pass edits no governed document unattended.",
+      "found_by": "auditor:cleanse-checks"
+    },
+    {
+      "check_slug": "config-private-in-public",
+      "kind": "other",
+      "locations": [
+        {
+          "location": "docs/audits/2026-W48.md:20",
+          "text": "secret_assignment: **Ruling:** Not a credential. Both sites are one test fixture: SUPABASE_SERVICE_KEY: \"agt3****\" passed to a child process whose SUPABASE_URL, set three lines above, is a loopback stub the test itself …"
+        }
+      ],
+      "governing_fact": "secret_assignment must not appear in a public repo",
+      "confidence": "high",
+      "proposed_resolution": "remove the secret_assignment value from docs/audits/2026-W48.md (rotate it if it is a credential) and keep it only in server-held config",
+      "found_by": "auditor:private-scan",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "config-private-in-public",
+      "kind": "other",
+      "locations": [
+        {
+          "location": "docs/harvests/AGT-319.md:362",
+          "text": "secret_assignment: const withDb = { ...process.env, SUPABASE_URL: base, SUPABASE_SERVICE_KEY: \"agt3****\", NO_PROXY: \"127.0.0.1,localhost\", no_proxy: \"127.0.0.1,localhost\" };"
+        }
+      ],
+      "governing_fact": "secret_assignment must not appear in a public repo",
+      "confidence": "high",
+      "proposed_resolution": "remove the secret_assignment value from docs/harvests/AGT-319.md (rotate it if it is a credential) and keep it only in server-held config",
+      "found_by": "auditor:private-scan",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "config-private-in-public",
+      "kind": "other",
+      "locations": [
+        {
+          "location": "tests/regression/agt-112-card-write-repins.test.mjs:118",
+          "text": "secret_assignment: const withDb = { ...process.env, SUPABASE_URL: base, SUPABASE_SERVICE_KEY: \"agt3****\", NO_PROXY: \"127.0.0.1,localhost\", no_proxy: \"127.0.0.1,localhost\" };"
+        }
+      ],
+      "governing_fact": "secret_assignment must not appear in a public repo",
+      "confidence": "high",
+      "proposed_resolution": "remove the secret_assignment value from tests/regression/agt-112-card-write-repins.test.mjs (rotate it if it is a credential) and keep it only in server-held config",
+      "found_by": "auditor:private-scan",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "config-mirror-stale",
+      "kind": "stale-or-irrelevant",
+      "confidence": "high",
+      "locations": [
+        {
+          "location": "audit-root-age/claude-config",
+          "text": "newest commit 65 h old, limit 48 h"
+        }
+      ],
+      "governing_fact": "the claude-config mirror is at most 48 hours old when read",
+      "proposed_resolution": "run the sync that writes claude-config and find why it stopped",
+      "found_by": "auditor:root-age",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "duplicate",
+      "check_slug": "board-duplicate",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-623",
+          "text": "A re-grade's approve mints its ship decision on the re-grading cycle, so a Reverse reverts another ticket's push"
+        },
+        {
+          "location": "backlog_items:AGT-632",
+          "text": "A re-grade's ship handle names the re-grading cycle, so a Reverse on it would revert another ticket's push"
+        },
+        {
+          "location": "backlog_items:AGT-623 (description)",
+          "text": "AGT-609's 7a-ter re-grade lane records an approve as a `ship` decision attributed to the cycle doing the re-grading, not to the cycle that shipped the ticket."
+        },
+        {
+          "location": "backlog_items:AGT-632 (description)",
+          "text": "scripts/regrade-current.js:401-405 records a re-grade's approve through record_ship_decision({p_cycle_id: cycleId}) -- the RE-GRADING cycle."
+        }
+      ],
+      "governing_fact": "Which cycle a re-grade's ship decision is recorded on: AGT-623 and AGT-632, filed 88 minutes apart on 2026-11-09, both say it is the re-grading cycle, so a Reverse would revert another ticket's push.",
+      "confidence": "high",
+      "proposed_resolution": "AGT-623 survives (filed first; it names the lane and the rule in record_ship_decision()'s own comment); AGT-632 closes with AGT-623 as the superseding id and its file:line (scripts/regrade-current.js:401-405) appended. Ruled into AGT-371 at W48; the supersession is still unwritten. Third week.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "redundant",
+      "check_slug": "board-duplicate",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-676",
+          "text": "A backup nobody has ever restored, a 74-day-old offsite mirror, and two stores outside the backups altogether"
+        },
+        {
+          "location": "backlog_items:DAT-25",
+          "text": "Offsite backup mirror is behind: DAT-21 tooling fix and two post-grants snapshots are local-only"
+        },
+        {
+          "location": "backlog_items:DAT-27",
+          "text": "A scheduled weekly Supabase dump with a recorded restore score, so the recovery point stops being whenever John last ran the script"
+        },
+        {
+          "location": "backlog_items:AGT-676 (description)",
+          "text": "No restore has ever been run, timed or row-counted; the offsite mirror is 74 days old"
+        }
+      ],
+      "governing_fact": "Which rows own the stale offsite backup mirror and the never-run restore: AGT-676 (2026-11-13) restates DAT-25's mirror, 74 days behind and filed 2026-08-31, and DAT-27's recorded restore.",
+      "confidence": "medium",
+      "proposed_resolution": "DAT-25 and DAT-27 survive, one mechanism each and both older; AGT-676 narrows to what only it names, the two stores outside the backups, with both ids written in. DAT-25 is deferred by you, so the narrowing must not undo that deferral (W48 ruling, AGT-371). Third week, unwritten.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "duplicate",
+      "check_slug": "board-duplicate",
+      "locations": [
+        {
+          "location": "backlog_items:SES-270",
+          "text": "build-briefing.mjs multi-line anchors fail on CRLF checkouts, so every desktop bridge republish exits 2"
+        },
+        {
+          "location": "backlog_items:SES-314",
+          "text": "The attended verifier is a false block on a CRLF checkout: SES-135 and SES-177 fail only under CRLF line endings"
+        },
+        {
+          "location": "backlog_items:SES-314 (description)",
+          "text": "regression red on exactly SES-135-briefing-render.js"
+        }
+      ],
+      "governing_fact": "Whether the briefing builder's anchors match on a CRLF checkout: SES-270 says build-briefing.mjs's multi-line anchors fail there, and SES-314's false block is the briefing-render test going red only under CRLF.",
+      "confidence": "medium",
+      "proposed_resolution": "SES-270 survives as the cause (filed first, on the builder itself); SES-314 closes into it with SES-270 as the superseding id and its two test names (SES-135, SES-177) appended as the acceptance check. Medium: SES-177's failure is not quoted in what I read. Third week, unwritten (AGT-371).",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "redundant",
+      "check_slug": "board-duplicate",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-358",
+          "text": "RLS is off on agents, so the anon key can read and rewrite who owns an agent and who can see it"
+        },
+        {
+          "location": "backlog_items:DAT-29",
+          "text": "Database security floor per the Supabase advisor: RLS on with explicit policies that keep today's reads, search_path pinned on 60 functions, two anon-callable definer functions closed, CORS from the env var"
+        },
+        {
+          "location": "backlog_items:DAT-29 (description)",
+          "text": "**33** public tables with RLS disabled"
+        }
+      ],
+      "governing_fact": "Which row owns turning row-level security on for public.agents: it is the whole of AGT-358's fix and one table inside DAT-29's first clause, RLS on with explicit policies across the 33 tables it counts.",
+      "confidence": "medium",
+      "proposed_resolution": "DAT-29 survives as the platform-wide row; AGT-358 closes into it with DAT-29 as the superseding id and its owner_id/sharing/shared_with evidence appended, so the agents table is not designed twice. AGT-371 holds this pair (W43 ruling). Recurring since W43, unwritten.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "duplicate",
+      "check_slug": "board-duplicate",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-605",
+          "text": "Fifteen routine prompts and scripts tell an unattended run to read the service key's value and type it into a command, and one run wrote it into seven logged commands"
+        },
+        {
+          "location": "backlog_items:AGT-682",
+          "text": "Nothing can hand a runner_secrets value to a child process without printing it, so step 4a-bis's serving probe can never reach a verdict in an unattended cycle"
+        },
+        {
+          "location": "backlog_items:AGT-605 (description)",
+          "text": "A value read over the MCP and typed into a Bash command is in the sessi"
+        },
+        {
+          "location": "backlog_items:AGT-682 (description)",
+          "text": "the only route a cycle has to runner_secrets is a conne"
+        }
+      ],
+      "governing_fact": "How an unattended run gets a runner_secrets value into a command: AGT-605 says the written route types the value into the logged command, and AGT-682 says no route exists that does not print it.",
+      "confidence": "medium",
+      "proposed_resolution": "AGT-682 survives (it asks for the missing mechanism, a hand-off that never prints the value); AGT-605 closes into it with AGT-682 as the superseding id and its fifteen prompts and scripts appended as the places to re-point once the mechanism exists. Third week, unwritten (AGT-371).",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "redundant",
+      "check_slug": "board-duplicate",
+      "locations": [
+        {
+          "location": "backlog_items:SES-356",
+          "text": "Repo hygiene: root-level test debris, a 2026-08-07 snapshot, desktop.ini and a stale package.json version leave the tree, and a check keeps them out"
+        },
+        {
+          "location": "backlog_items:AGT-575",
+          "text": "Cleanup 2026-W44: a scratch test-*.mjs tracked at the repo root since 2026-10-07"
+        }
+      ],
+      "governing_fact": "Which row owns removing scratch test files from the repo root: SES-356 asks for the debris out and a check to keep it out, AGT-575 asks for one such file out, and two test-* files still sit at the root.",
+      "confidence": "medium",
+      "proposed_resolution": "SES-356 survives (older, and it carries the check that stops the next one); AGT-575 closes into it with SES-356 as the superseding id and its file named. Re-read this week: test-durable-loop-retrofit.js and test-s-arch-hitl-resume-01a.mjs still sit at the repo root. Third week (AGT-371).",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "duplicate",
+      "check_slug": "board-duplicate",
+      "locations": [
+        {
+          "location": "backlog_items:AA-05",
+          "text": "Character Layer L1 settings panel — Personnel File new tab: philosophy dropdown, skeptic level slider, autonomy dial, lock/adaptive/supervised toggle per setting"
+        },
+        {
+          "location": "backlog_items:AA-17",
+          "text": "Lock/Adaptive/Supervised controls — UI toggle per dimension and character setting"
+        }
+      ],
+      "governing_fact": "Which row owns the lock/adaptive/supervised toggle per character setting: AA-05's panel already lists it and AA-17 asks for the same control on its own.",
+      "confidence": "medium",
+      "proposed_resolution": "AA-05 survives (the panel that houses the control, per the W44 ruling that ticketed this pair, ledger fc77157a4de0e651); AA-17 closes with AA-05 as the superseding id and its per-dimension clause appended. Recurring since W44; AGT-371 wrote its other sets and not this one.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "duplicate",
+      "check_slug": "board-duplicate",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-006",
+          "text": "AGENTS array and the agents table are duplicate stores; decide which is authoritative"
+        },
+        {
+          "location": "backlog_items:AGT-57",
+          "text": "Move the frontend roster read from src/data/agents.js to the agents table"
+        }
+      ],
+      "governing_fact": "Which store is the roster's authority: AGT-006 (partial) asks to decide between the AGENTS array and the agents table, and AGT-57 already carries the move of the roster read onto the agents table.",
+      "confidence": "medium",
+      "proposed_resolution": "AGT-57 survives (it is the build the decision leads to; W40 finding 2b41e12a87b52463 cites ARCHITECTURE.md 19u ruling the agents table the record of authority); AGT-006's remaining decision clause closes into it with AGT-57 named. Carried from W43; 19u not re-read this week.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "duplicate",
+      "check_slug": "board-duplicate",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-247",
+          "text": "A regression arm that needs an absent credential has no agreed shape, so the browser-key denial on the project-lifecycle writers is never exercised"
+        },
+        {
+          "location": "backlog_items:AGT-612",
+          "text": "A test part the runner cannot run is folded into a green gate, so the anon-denial arm is unproven on every unattended ship"
+        },
+        {
+          "location": "backlog_items:AGT-247 (description)",
+          "text": "it cannot run because VITE_SUPABASE_ANON_KEY is no"
+        },
+        {
+          "location": "backlog_items:AGT-612 (description)",
+          "text": "a runner container exports the service key but never the anon key"
+        }
+      ],
+      "governing_fact": "Whether a regression arm that needs the browser key can run in a runner: AGT-247 and AGT-612 both say it cannot because the anon key is absent, each naming a different arm D the gate then counts as green.",
+      "confidence": "medium",
+      "proposed_resolution": "AGT-247 survives (filed first; it asks for the agreed shape every such arm needs); AGT-612 closes into it with AGT-247 as the superseding id, keeping its arm (agt-239 arm D). AGT-612 shipped a slice at v7.0.1139 (49392d2) naming not-run parts in the verdict; the credential gap stands. Third week.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "duplicate",
+      "check_slug": "board-duplicate",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-85",
+          "text": "Private chat inside DeepBench for a personal-lane agent — real sign-in plus row-level security so a conversation is readable only by its owner"
+        },
+        {
+          "location": "backlog_items:AGT-603",
+          "text": "No sign-in exists and the run stores carry anon SELECT with RLS off, so a client's material is readable by anyone holding the browser's own key"
+        },
+        {
+          "location": "backlog_items:AGT-85 (description)",
+          "text": "tasks, deliverables and durable_hops are readable with the public key"
+        },
+        {
+          "location": "backlog_items:AGT-603 (description)",
+          "text": "auth.users holds 0 rows, so no account exists to own anything."
+        }
+      ],
+      "governing_fact": "Whether a user's tasks and deliverables can be read only by their owner: AGT-85 (2026-09-19) and AGT-603 (2026-11-04) both say no, the public key reads them and no sign-in exists to key a policy on.",
+      "confidence": "medium",
+      "proposed_resolution": "AGT-603 survives (it measures all four stores and the empty auth.users); AGT-85 keeps only its chat-surface clause and names AGT-603 for sign-in and row-level security. AGT-85 is deferred 'maybe' by you: the narrowing leaves that deferral as it stands (W48 ruling, AGT-371). Third week.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "redundant",
+      "check_slug": "board-duplicate",
+      "locations": [
+        {
+          "location": "backlog_items:DAT-29",
+          "text": "Database security floor per the Supabase advisor: RLS on with explicit policies that keep today's reads, search_path pinned on 60 functions, two anon-callable definer functions closed, CORS from the env var"
+        },
+        {
+          "location": "backlog_items:HAR-35",
+          "text": "vercel.json sets a wildcard CORS origin on all api routes; tighten to the site's own origins"
+        },
+        {
+          "location": "backlog_items:HAR-35 (description)",
+          "text": "**`vercel.json` sets `Access-Control-Allow-Origin: *` on `/api/*`"
+        },
+        {
+          "location": "vercel.json:12",
+          "text": "{ \"key\": \"Access-Control-Allow-Origin\",  \"value\": \"*\" },"
+        }
+      ],
+      "governing_fact": "Which row owns tightening the wildcard CORS origin on the api routes: it is the whole of HAR-35 and the last clause of DAT-29's title, and vercel.json:12 still serves the wildcard.",
+      "confidence": "medium",
+      "proposed_resolution": "HAR-35 survives as the one row for the CORS change (it carries the measurement and its Post-beta placement); DAT-29 drops its CORS clause and names HAR-35, keeping its database clauses. AGT-371 holds this pair (W43 ruling). vercel.json:12 re-read this week. Recurring since W42.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "duplicate",
+      "check_slug": "board-duplicate",
+      "locations": [
+        {
+          "location": "backlog_items:SES-366",
+          "text": "The Librarian's answers, refusals and supersessions are logged as hops naming the requesting agent, the reason and the citation, and rendered in the Audit Pipeline Log"
+        },
+        {
+          "location": "backlog_items:AGT-503",
+          "text": "The Librarian's lookups record no caller and no trace, so \"why did the librarian run\" cannot be answered from the log"
+        }
+      ],
+      "governing_fact": "Whether a Librarian lookup's log row names who asked and why: SES-366 (2026-09-11) asks for hops naming the requesting agent, the reason and the citation, and AGT-503 (2026-10-16) reports the rows carry no caller and no trace.",
+      "confidence": "medium",
+      "proposed_resolution": "SES-366 survives (older, and it carries the rendered Audit Pipeline Log outcome); AGT-503 closes into it with SES-366 as the superseding id and its five measured rows of 2026-10-16 appended as the acceptance case. Third week, unwritten (AGT-371).",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "redundant",
+      "check_slug": "board-duplicate",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-675",
+          "text": "Every actor is a shared, long-lived key: no personal sign-in, no rotation record, and assistant connectors with standing rights"
+        },
+        {
+          "location": "backlog_items:DAT-30",
+          "text": "Secrets rotate and their age is visible: seven runner_secrets values and two CI secrets are unrotated since 2026-08-20, and any MCP-connected session can read them"
+        },
+        {
+          "location": "backlog_items:AGT-675 (description)",
+          "text": "The credentials themselves are shared and permanent"
+        }
+      ],
+      "governing_fact": "Which row owns rotating the runner_secrets values and recording their age: it is DAT-30's whole ask and the no-rotation-record clause of AGT-675's title.",
+      "confidence": "medium",
+      "proposed_resolution": "DAT-30 survives for rotation (older; it lists the values by name and shipped the key-age readout at v7.0.1063); AGT-675 narrows to its other two clauses, personal sign-in and the connectors' standing rights, with DAT-30 named for rotation. Third week, unwritten (AGT-371).",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "duplicate",
+      "check_slug": "board-duplicate",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-534",
+          "text": "Nothing runs the customer's own path on a schedule, so the served path is proven only when someone opens it"
+        },
+        {
+          "location": "backlog_items:AGT-579",
+          "text": "Every claim the platform makes about itself is prose: no named check runs the buyer's own path and renders its last result"
+        },
+        {
+          "location": "backlog_items:AGT-534 (description)",
+          "text": "Nothing exercises the path a buyer walks"
+        }
+      ],
+      "governing_fact": "Whether anything runs the buyer's own path as a named, scheduled check: AGT-534 (2026-10-21) and AGT-579 (2026-10-31) both say nothing does.",
+      "confidence": "medium",
+      "proposed_resolution": "AGT-534 survives (filed first, and it carries the measured list of what the existing sensors do watch); AGT-579 closes with AGT-534 as the superseding id and its one extra clause, rendering the check's last result beside the claim, appended. Third week, unwritten (AGT-371).",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "duplicate",
+      "check_slug": "board-duplicate",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-694",
+          "text": "redesign-pickup.js prints the Designer's mandatory log command with an --ai-type agent-log refuses, so a pasted turn logs nothing"
+        },
+        {
+          "location": "backlog_items:AGT-694 (description)",
+          "text": "scripts/redesign-pickup.js:267 prints a paste-ready log line reading --ai-type=design-kickoff."
+        },
+        {
+          "location": "backlog_items:AGT-709",
+          "text": "The two capabilities every build cycle runs have no catalog entry, so their mandatory log row is refused"
+        },
+        {
+          "location": "backlog_items:AGT-709 (description)",
+          "text": "shared/ai-patterns.js SERVICE_CATALOG holds 86 slugs and neither design-kickoff nor build-ticket is among them."
+        },
+        {
+          "location": "scripts/redesign-pickup.js:285",
+          "text": "\"--ai-type=design-kickoff --feature=design-kickoff:ds-kickoff-intent:depth1 --cycle=<runner_cycles.id> --patterns-applied=<csv>\");"
+        }
+      ],
+      "governing_fact": "Whether agent-log.js accepts --ai-type=design-kickoff: AGT-694 (2026-11-15) and AGT-709 (2026-11-16) both say it refuses it because the slug is not in SERVICE_CATALOG, and redesign-pickup.js still prints that command.",
+      "confidence": "high",
+      "proposed_resolution": "AGT-709 survives (it names both missing slugs, design-kickoff and build-ticket, and the catalog as the one fix); AGT-694 closes with AGT-709 as the superseding id and its redesign-pickup.js print line appended as the acceptance case. Re-read: shared/ai-patterns.js still lists neither slug. Second week.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "redundant",
+      "check_slug": "board-duplicate",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-254",
+          "text": "runner-cycle.md:4704 still says the reversible-table allowlist is fifteen and lists fifteen names; it is seventeen"
+        },
+        {
+          "location": "backlog_items:AGT-703 (description)",
+          "text": "(1) runner-cycle.md:4722 -- the reversible allowlist is 17 tables, not 15 (add model_assignments and projects), or point at public.reversible_tables()."
+        },
+        {
+          "location": "docs/runbooks/runner-cycle.md:4722",
+          "text": "**The allowlist, widened 7 → 14 by `SES-364`** and to 15 by `AGT-86` slice 1b (`v7.0.543`) (read live): `backlog_items`,"
+        }
+      ],
+      "governing_fact": "Which row owns correcting runner-cycle.md's reversible-table count from fifteen to seventeen: it is the whole of AGT-254 and item (1) of AGT-703, and the line still reads 15.",
+      "confidence": "high",
+      "proposed_resolution": "AGT-254 survives (the older row, written for this line alone); AGT-703 drops item (1) and names AGT-254, so the line is not edited twice. runner-cycle.md:4722 still reads 15 this week. Second week, unwritten (AGT-371).",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "stale-or-irrelevant",
+      "check_slug": "board-already-fixed",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-010",
+          "text": "Agent role_prompt re-fetches once per same-type Skill with no dedup — Michelle's renders twice"
+        },
+        {
+          "location": "api/prompt/db-assembly.js:3",
+          "text": "// DeepBench v7.0.944 | api/prompt/db-assembly.js | AGT-552 -- a role prompt renders ONCE per bundle"
+        },
+        {
+          "location": "git:e016cee (2026-11-03)",
+          "text": "v7.0.944 AGT-552 - a role prompt renders once per bundle"
+        }
+      ],
+      "governing_fact": "Whether an agent's role_prompt still renders once per same-type Skill: AGT-010 (open) says Michelle's renders twice; the AGT-552 ship at v7.0.944 gives a role prompt one home per bundle.",
+      "confidence": "high",
+      "proposed_resolution": "AGT-010 closes as fixed by AGT-552 (commit e016cee, v7.0.944), with that commit written into its description; AGT-552 is the row of record. Ruled into the already-delivered group at W48 and still open. Recurring from W46, unexecuted.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "stale-or-irrelevant",
+      "check_slug": "board-already-fixed",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-003",
+          "text": "Michelle's planning-behavior Skill has rich objective/method content the behavior harness never reads"
+        },
+        {
+          "location": "api/prompt/db-assembly.js:1",
+          "text": "// DeepBench v7.0.1002 | api/prompt/db-assembly.js | AGT-636 -- a behavior Skill renders its own objective and method"
+        },
+        {
+          "location": "api/prompt/db-assembly.js:347",
+          "text": "// FEATURE: AGT-636 -- objective and method render, as in identity and intent"
+        },
+        {
+          "location": "git:e12a976 (2026-11-11)",
+          "text": "v7.0.1002 AGT-636 - a behavior Skill renders its own objective and method"
+        }
+      ],
+      "governing_fact": "Whether the behavior branch still drops a Behavior Skill's objective and method: AGT-003 (open) says the harness never reads them; AGT-636 shipped at v7.0.1002 and db-assembly.js now pushes both.",
+      "confidence": "high",
+      "proposed_resolution": "AGT-003 closes as fixed by AGT-636 (commit e12a976, v7.0.1002), with that commit written into its description; AGT-636 is the row of record. Ruled at W48 and still open; second week.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "stale-or-irrelevant",
+      "check_slug": "board-already-fixed",
+      "locations": [
+        {
+          "location": "backlog_items:AI-25",
+          "text": "`ai_services` table — Supabase catalog of all 14 named Services: slug, name, service_type (ai/deterministic/mixed), description, patterns jsonb (array of pattern slugs), properties jsonb (llm_provider, llm_model, token_budget, execution_mod"
+        },
+        {
+          "location": "docs/ARCHITECTURE.md:2015",
+          "text": "| `platform_services` (new, 31 rows) | what things ARE: slug, branded name (≤4 words), layer, functions, `utilizes_model`, `tracking_status`, `match_keys`, `code_anchor` | counts, cost, latency |"
+        },
+        {
+          "location": "docs/ARCHITECTURE.md:2049",
+          "text": "a separate `ai_services` name (services are services; model use is a flag)."
+        }
+      ],
+      "governing_fact": "Whether a Supabase catalog of the platform's services exists: AI-25 (open) asks for an ai_services table; ARCHITECTURE.md records platform_services as that catalog and rules the ai_services name out.",
+      "confidence": "high",
+      "proposed_resolution": "AI-25 closes as satisfied by platform_services (ARCHITECTURE.md:2015) under the ruling at :2049; any field it wanted that the table lacks is filed as a column proposal against platform_services. AGT-372 names it. Recurring since W41.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "stale-or-irrelevant",
+      "check_slug": "board-already-fixed",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-400",
+          "text": "Prompt assembler: role prompts rendered once, Behavior Skills render their own objective and method, and tone and output description reach the prompt"
+        },
+        {
+          "location": "backlog_items:AGT-400 (description)",
+          "text": "(1) role prompts are added by both the Identity branch (AA-66) and the Behavior branch, so every prompt carries them twice and the scaffold three times; keep one copy, in Identity."
+        },
+        {
+          "location": "git:e016cee (2026-11-03)",
+          "text": "v7.0.944 AGT-552 - a role prompt renders once per bundle"
+        },
+        {
+          "location": "git:e12a976 (2026-11-11)",
+          "text": "v7.0.1002 AGT-636 - a behavior Skill renders its own objective and method"
+        },
+        {
+          "location": "git:3d26da8 (2026-11-06)",
+          "text": "v7.0.965 AA-169 - Format Skill objective/method/output_desc/guardrails reach the model"
+        },
+        {
+          "location": "api/prompt/db-assembly.js:198",
+          "text": "if (sp?.output_desc) parts.push(`Output: ${sp.output_desc}`);"
+        }
+      ],
+      "governing_fact": "How much of AGT-400 is still unbuilt: its title asks three things, and three later ships (AGT-552, AGT-636, AA-169) deliver role prompts once, Behavior objective and method, and output description; only tone has no reader in db-assembly.js.",
+      "confidence": "high",
+      "proposed_resolution": "AGT-400 survives narrowed to its one unbuilt clause, tone into the Behavior section; the three shipped clauses are struck with commits e016cee, e12a976 and 3d26da8 named, so the row stops reading as four pieces of open work. AGT-372 is the open row for this class. Third week.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "stale-or-irrelevant",
+      "check_slug": "board-already-fixed",
+      "locations": [
+        {
+          "location": "backlog_items:AZ-18",
+          "text": "Desktop auto-load removed by `SPA-1` (v7.0.51, 2026-08-02)"
+        },
+        {
+          "location": "backlog_items:AZ-18 (status)",
+          "text": "partial"
+        },
+        {
+          "location": "backlog_items:MOB-10",
+          "text": "Mobile Spend Analysis parity for `SPA-1`: mobile's landing (`MobileAnalyzerHome`) has no Load Demo card, so its copy of the Austin auto-load was deliberately kept when `SPA-1` removed desktop's."
+        }
+      ],
+      "governing_fact": "Whether AZ-18 still holds unbuilt work: its own title records the desktop auto-load removed by SPA-1 at v7.0.51, and the one remainder, mobile's copy of that auto-load, is MOB-10's whole ask.",
+      "confidence": "medium",
+      "proposed_resolution": "AZ-18 closes on SPA-1 (v7.0.51), the ship its own title names; MOB-10 survives as the only row for the mobile remainder. If AZ-18's partial means something else, the row should say what, because its title names no open work. Third week.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "stale-or-irrelevant",
+      "check_slug": "board-already-fixed",
+      "locations": [
+        {
+          "location": "backlog_items:AI-21",
+          "text": "AI Audit output token tracking — extend `logAICall()` to accept `outputTokens` param; include output cost in formula; write to existing `output_tokens` column in ai_activity_log; all `logAICall()` call sites updated"
+        },
+        {
+          "location": "lib/activity-log.js:282",
+          "text": "output_tokens: outputTokens,"
+        },
+        {
+          "location": "lib/activity-log.js:276",
+          "text": ": computeCallCost(model, inputTokens, outputTokens, cacheCreationInputTokens, cacheReadInputTokens);"
+        },
+        {
+          "location": "backlog_items:LOG-122",
+          "text": "Dead logAICall() still writes ai_activity_log from the browser, bypassing the server writer"
+        }
+      ],
+      "governing_fact": "Whether output tokens are written to ai_activity_log and priced: AI-21 (open) asks for it through logAICall(); the server writer lib/activity-log.js already writes the column and prices it through computeCallCost().",
+      "confidence": "high",
+      "proposed_resolution": "AI-21 closes as fixed on lib/activity-log.js:276/:282; its one unmet clause, the dead browser logAICall(), already belongs to LOG-122 and stays there. AGT-372 names it. Recurring since W41.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "stale-or-irrelevant",
+      "check_slug": "board-already-fixed",
+      "locations": [
+        {
+          "location": "backlog_items:AI-26",
+          "text": "`ai_patterns` table — Supabase catalog of 20 industry-standard AI Patterns: slug, name, description, in_deepbench boolean (true = active, false = roadmap)."
+        },
+        {
+          "location": "backlog_items:LOG-134",
+          "text": "15+ pattern_vocabulary gold rows have criteria IS NULL and can never match anything"
+        },
+        {
+          "location": "docs/ARCHITECTURE.md:1744",
+          "text": "is live in the gold data, verified 2026-08-25 (`LOG-73`): of the 33 `pattern_vocabulary` rows, the"
+        }
+      ],
+      "governing_fact": "Whether a Supabase catalog of AI patterns exists: AI-26 (open) asks for an ai_patterns table; pattern_vocabulary is that catalog, 33 rows by ARCHITECTURE.md, and LOG-134 is already repairing its rows.",
+      "confidence": "medium",
+      "proposed_resolution": "AI-26 closes as satisfied by pattern_vocabulary; its in_deepbench active/roadmap flag, if still wanted, is filed as a column proposal against that table. First filed W40 beside AI-25; medium because I did not re-read the table live.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "stale-or-irrelevant",
+      "check_slug": "board-already-fixed",
+      "locations": [
+        {
+          "location": "backlog_items:SES-82",
+          "text": "Replace the briefing's manual usage-meter reading with a programmatic read the day one exists"
+        },
+        {
+          "location": "scripts/read-usage-meter.js:3",
+          "text": "// DeepBench v7.0.1067 | scripts/read-usage-meter.js | AGT-617 -- the 5h headers are optional; a reading without them is written with session NULL."
+        },
+        {
+          "location": ".github/workflows/meter-reader.yml:67",
+          "text": "run: node scripts/read-usage-meter.js --via-headers"
+        },
+        {
+          "location": "scripts/build-briefing.mjs:358",
+          "text": "const [reading] = await sel('runner_usage_readings?select=all_models_pct,fable_pct&order=taken_at.desc&limit=1');"
+        },
+        {
+          "location": "git:18b56d7 (2026-11-20)",
+          "text": "v7.0.1067 AGT-617 - the meter reader no longer needs the 5h header"
+        }
+      ],
+      "governing_fact": "Whether a programmatic usage-meter read exists for the briefing: SES-82 (open, deferred) waits for one; scripts/read-usage-meter.js writes the readings on a schedule and build-briefing.mjs reads them, and AGT-617's repair of it shipped at v7.0.1067.",
+      "confidence": "medium",
+      "proposed_resolution": "SES-82 closes as satisfied by SES-374/SES-388 (scripts/read-usage-meter.js, build-briefing.mjs:358), as AGT-372 already names. The row is deferred by you, so the close is recorded against that deferral, not around it. Medium: I did not read a live reading. Recurring since W43.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "stale-or-irrelevant",
+      "check_slug": "board-already-fixed",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-517",
+          "text": "The STEP 0 weekly meter stop reached two live routines but neither of their repo blocks"
+        },
+        {
+          "location": "backlog_items:AGT-517 (status)",
+          "text": "partial"
+        },
+        {
+          "location": "docs/runbooks/auditor-routine.md:22",
+          "text": "STEP 0 — WEEKLY METER STOP (John, 2026-10-17). Before anything else, using the Supabase MCP tools, run: select ok, reason, all_models_pct,"
+        },
+        {
+          "location": "docs/runbooks/victoria-reorg.md:84",
+          "text": "STEP 0 — WEEKLY METER STOP (John, 2026-10-14). This runs before everything below, including the npm ci line."
+        },
+        {
+          "location": "git:90c59d2 (2026-11-14)",
+          "text": "v7.0.1031 AGT-567 - the weekly meter stop is in the repo blocks of the three routines that run it"
+        },
+        {
+          "location": "git:b0605f4 (2026-11-16)",
+          "text": "AGT-517 v7.0.1045 — the weekly victoria-reorg runbook block carries its live STEP 0 meter stop"
+        },
+        {
+          "location": "backlog_items:AGT-705",
+          "text": "The live Auditor routine prompt and its canonical repo block disagree on the STEP 0 weekly meter stop"
+        }
+      ],
+      "governing_fact": "Whether the two repo blocks AGT-517 names still lack the STEP 0 weekly meter stop: the row reads partial, while auditor-routine.md and victoria-reorg.md both carry it since v7.0.1031 and v7.0.1045.",
+      "confidence": "high",
+      "proposed_resolution": "AGT-517 settles delivered on commits 90c59d2 and b0605f4, which put the stop in both blocks its title names; AGT-705 survives as the one row for what is left, the Auditor routine's live prompt still differing from its block. I read the two repo blocks, not the live routine. Second week.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "stale-or-irrelevant",
+      "check_slug": "board-already-fixed",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-633",
+          "text": "CI's blocking job and the rollback engine grade the absolute suite while the verdict grades the delta, so a verified ship is carded red"
+        },
+        {
+          "location": "git:640a1d0 (2026-11-21)",
+          "text": "v7.0.1102 AGT-611 - CI fails only on a red this push introduced"
+        },
+        {
+          "location": ".github/workflows/ci.yml:2",
+          "text": "# DeepBench v7.0.1102 | .github/workflows/ci.yml | AGT-611 -- a HEAD red also red on the $BASE_SHA tree is [STANDING], not graded (scripts/ci-new-reds.js)."
+        },
+        {
+          "location": "scripts/ci-new-reds.js:2",
+          "text": "// DeepBench v7.0.1102 | scripts/ci-new-reds.js | AGT-611 -- CI fails only on a red this push introduced."
+        }
+      ],
+      "governing_fact": "Whether CI's blocking job still grades the absolute suite: AGT-633 (open) says it does; AGT-611 shipped at v7.0.1102 and the job now fails only on a red that was green on the base tree.",
+      "confidence": "medium",
+      "proposed_resolution": "AGT-633 narrows to its rollback-engine clause, with commit 640a1d0 written in for the CI clause; AGT-611 is the row of record for the CI gate. Medium: I did not trace whether rollback-on-red takes its red from the CI conclusion alone, in which case the row closes outright. Second week.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "duplicate",
+      "check_slug": "board-duplicate",
+      "locations": [
+        {
+          "location": "backlog_items:AG-05",
+          "text": "api/plan.js reads Michelle prompt from Supabase"
+        },
+        {
+          "location": "backlog_items:SK-20",
+          "text": "Refactor `api/plan.js` — replace hardcoded system prompt and hardcoded tool schema with Prompt Container + Builder; tool schema moves to SP-PM-03 traits.schema (SK-18)."
+        },
+        {
+          "location": "backlog_items:SK-20 (description)",
+          "text": "Carried from HAR-29 (superseded, AGT-371): api/plan.js calls Anthropic with its own fetch() at 3 call sites"
+        },
+        {
+          "location": "api/plan.js:63",
+          "text": "const systemPrompt = `You are Michelle Manning (PP-01), a Project Manager. Generate a concise, specific work order"
+        }
+      ],
+      "governing_fact": "Which row owns moving api/plan.js off its hardcoded Michelle prompt: AG-05 and SK-20 both ask for it; HAR-29 has closed into SK-19/SK-20 under AGT-371 and AG-05 was left open, while api/plan.js:63 still hardcodes the prompt.",
+      "confidence": "medium",
+      "proposed_resolution": "SK-20 survives (AGT-371's decided survivor for api/plan.js, finding 408603c56c0a15c9, already carrying HAR-29's clause); AG-05 closes with SK-20 as the superseding id. AGT-371 wrote HAR-29's half of this set and not AG-05's. Recurring since W44.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "stale-or-irrelevant",
+      "check_slug": "board-already-fixed",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-630",
+          "text": "Step 5 orders a classify pass on the queue top that no cycle can run: capability classify-ticket has no driver"
+        },
+        {
+          "location": "backlog_items:AGT-630 (description)",
+          "text": "when supports_class IS NULL, but nothing in the repo can drive it."
+        },
+        {
+          "location": "scripts/classify-ticket.js:2",
+          "text": "// DeepBench v7.0.1133 | scripts/classify-ticket.js | AGT-508 -- one ticket's served class"
+        },
+        {
+          "location": "docs/runbooks/runner-cycle.md:2044",
+          "text": "--     Run `node scripts/classify-ticket.js --ticket=<ID> --cycle=<uuid>`; exit 3:"
+        },
+        {
+          "location": "git:049f3f9 (2026-11-30)",
+          "text": "v7.0.1133 AGT-508 - step 5's served class has a command"
+        }
+      ],
+      "governing_fact": "Whether any script can run capability classify-ticket for one picked ticket: AGT-630 (open) says none can; AGT-508 shipped scripts/classify-ticket.js at v7.0.1133 and runner-cycle.md step 5 now names that command.",
+      "confidence": "high",
+      "proposed_resolution": "AGT-630 closes as fixed by AGT-508 (commit 049f3f9, v7.0.1133), the survivor W47 and W48 named for this pair; AGT-508 (delivered) is the row of record. I read the script header and the runbook line, not a live classing run.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "stale-or-irrelevant",
+      "check_slug": "board-already-fixed",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-703",
+          "text": "Audit cleanup 2026-W47: 15 one-line fixes"
+        },
+        {
+          "location": "docs/backlog/BACKLOG-SNAPSHOT.md:1973",
+          "text": "(11) agt-642-blocked-first.test.mjs exports no default async function."
+        },
+        {
+          "location": "tests/regression/agt-642-blocked-first.test.mjs:126",
+          "text": "export default run;"
+        },
+        {
+          "location": "git:af16e48 (2026-11-27)",
+          "text": "v7.0.1129 AGT-681 - AGT-642's guard runs in the gate"
+        }
+      ],
+      "governing_fact": "Whether agt-642-blocked-first.test.mjs still lacks a default export: item (11) of AGT-703 (open) says it does; AGT-681 shipped at v7.0.1129 and the file now ends on export default run.",
+      "confidence": "high",
+      "proposed_resolution": "AGT-703 strikes item (11) with commit af16e48 named; AGT-681 (delivered) is the row of record, as W48 proposed for this pair. AGT-703 stays open for its other items. Item (11) sits past the 300 characters I was handed, so it is quoted from the repo's backlog snapshot.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "stale-or-irrelevant",
+      "check_slug": "board-already-fixed",
+      "locations": [
+        {
+          "location": "backlog_items:SES-317",
+          "text": "done requires a passing verdict on the shipped version, or a recorded attended override with reasoning"
+        },
+        {
+          "location": "backlog_items:SES-317 (description)",
+          "text": "backlog_done_requires_verdict() tests only EXISTS(runner_verdicts for the backlog_id): any verdict, any version."
+        },
+        {
+          "location": "docs/design/agt-166-close-over-block-ratified.sql:20",
+          "text": "-- AGT-166: a close over a standing block is legal only when RATIFIED -- a non-reversed"
+        },
+        {
+          "location": "docs/design/agt-166-close-over-block-ratified.sql:22",
+          "text": "if v.verdict = 'block' and not ("
+        },
+        {
+          "location": "docs/design/agt-423-sweep-fault-isolation.sql:9",
+          "text": "-- backlog_done_requires_verdict() (AGT-166) for a ticket whose latest verdict is a `block` --"
+        }
+      ],
+      "governing_fact": "Whether a ticket can be written done over a block verdict with no recorded override: SES-317 (open) says the trigger accepts any verdict; AGT-166's migration at v7.0.639 refuses done over a latest block unless a decision or your Accept ratifies it.",
+      "confidence": "medium",
+      "proposed_resolution": "SES-317 survives narrowed to what AGT-166 did not build -- the verdict being on the shipped version, and a dedicated override decision kind -- with migration agt166_close_over_block_ratified named in it; its 'any verdict' premise is struck. Medium: I read the migration files in the repo, not the live function.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "stale-or-irrelevant",
+      "check_slug": "board-already-fixed",
+      "locations": [
+        {
+          "location": "backlog_items:DAT-23",
+          "text": "A newly created table still gets anon SELECT by default; the rules doc overstates the lockdown"
+        },
+        {
+          "location": "backlog_items:DAT-23 (description)",
+          "text": "Fix: amend the rules doc to say writes-closed/SELECT-open"
+        },
+        {
+          "location": ".claude/rules/supabase-column-grants.md:64",
+          "text": "**Corrected 2026-08-19 (`SES-78a`, found live): SELECT is NOT closed** — the six `runner_`"
+        }
+      ],
+      "governing_fact": "Whether the rule file still overstates the table-grant lockdown: DAT-23's title and fix say it does; supabase-column-grants.md has carried the SES-78a correction that SELECT is not closed since 2026-08-19.",
+      "confidence": "medium",
+      "proposed_resolution": "DAT-23 survives narrowed to its migration half -- closing the anon SELECT default on new tables, plus the read-surface survey carried from SES-384; the rule-doc clause is struck from its title and fix with SES-78a named. W48 recorded that clause as satisfied when it closed SES-384 into this row; the title still carries it.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "redundant",
+      "check_slug": "board-duplicate",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-599",
+          "text": "The Builder's return owes two records and no script writes either: no activity-log row for the Builder, and token reading 1 skipped on a 73.9M-token ship"
+        },
+        {
+          "location": "backlog_items:AGT-789",
+          "text": "What a run cost is recorded by steps that can be skipped, so 110 of 117 shipped cycles carry no token reading and an unreported pair is stored as zero"
+        },
+        {
+          "location": "backlog_items:AGT-789 (description)",
+          "text": "(a) docs/runbooks/runner-cycle.md:4084 requires a token reading at the Builder's return, before step 7a; cycle 3517e9fc took neither reading"
+        },
+        {
+          "location": "backlog_items:AGT-599 (description)",
+          "text": ":4083-4090 asks it to call get_session for reading 1 before 7a (SES-409) and states that a missing reading NULLs each column it feeds."
+        },
+        {
+          "location": "git:200ee67 (2026-11-30)",
+          "text": "Owed, per STOP LINE D4: half (a) is NOT built -- a missed\nreading 1 is already charged to dev by token-reading.js's split() (AGT-554), scripting\nreading 1 is open AGT-599"
+        }
+      ],
+      "governing_fact": "Which row owns making the token reading at the Builder's return something code enforces: it is half of AGT-599's title and clause (a) of AGT-789, both citing runner-cycle.md:4083-4090 and a shipped cycle whose est_tokens columns read NULL.",
+      "confidence": "medium",
+      "proposed_resolution": "AGT-599 survives for reading 1 (older, and AGT-789's own ship at v7.0.1140, commit 200ee67, names it as the open row for that half); AGT-789 drops clause (a) and names AGT-599, keeping (b) and (c), which that ship delivered. The supersession lives only in a commit message until it is written on the rows.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "redundant",
+      "check_slug": "board-duplicate",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-438",
+          "text": "Taught knowledge is readable with the browser key that ships in the website: revoke anon SELECT on knowledge_entries and prove the denial both ways"
+        },
+        {
+          "location": "backlog_items:AGT-603",
+          "text": "No sign-in exists and the run stores carry anon SELECT with RLS off, so a client's material is readable by anyone holding the browser's own key"
+        },
+        {
+          "location": "backlog_items:AGT-438 (description)",
+          "text": "Revoke SELECT on public.knowledge_entries from anon and authenticated."
+        },
+        {
+          "location": "backlog_items:AGT-603 (description)",
+          "text": "tasks, deliverables, durable_hops and knowledge_entries each read relrowsecurity false with 0 pg_policies rows and has_table_privilege('anon', 'SELECT') true."
+        }
+      ],
+      "governing_fact": "Which row owns closing the browser key's read on knowledge_entries: it is the whole of AGT-438 and one of the four stores in AGT-603's step (1), and the two prescribe different forms, a plain table revoke against row-level security with a per-table policy.",
+      "confidence": "medium",
+      "proposed_resolution": "AGT-603 survives for the read side of all four stores (it carries the reader survey and the per-table policy form); AGT-438 closes into it with AGT-603 as the superseding id and its both-directions transcript kept as the knowledge_entries acceptance case. DAT-23's carried clause naming AGT-438 is re-pointed with it.",
+      "found_by": "auditor:routine:board-health",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "contradiction",
+      "check_slug": "quality-shipped-vs-asked",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-809 (description; status delivered, updated_at 2026-11-25 18:01:29Z)",
+          "text": "Every state has at least its statewide portal and a note of where its local agencies post. Done = 50 states covered, each URL opened once and marked, the needs-an-account list ready for John."
+        },
+        {
+          "location": "backlog_items:AGT-818 (description, Test)",
+          "text": "Read-only against the live store this review: all 18 sales_records kind=source rows with each row's type, readable and checked_at, counted by type and readable. -> 18 source rows."
+        },
+        {
+          "location": "public.sales_records where kind='source' (read-only, measured 2026-11-30T11:30Z)",
+          "text": "18 rows, newest created_at 2026-11-25 18:00:02Z; data->>'type' = 'state portal' on 1 row (state NC); distinct data->>'state': national, AZ, NC, NJ, OH, OR, TX, VA"
+        },
+        {
+          "location": "docs/kickoffs/v7.0.1123-AGT-810-bill-call-path.md:11",
+          "text": "`sales_records` agency 91,811, keyword 35, source 13"
+        }
+      ],
+      "governing_fact": "AGT-809's own Done line is 50 states covered with each state's statewide portal; the registry it shipped holds 18 source rows naming 7 states and one state portal, and the ticket reads delivered.",
+      "confidence": "high",
+      "proposed_resolution": "The ticket's Done line wins (need source runner_decisions b1c9ad03, Q2 'all 50 states'): set AGT-809 back to partial with the 43 missing states named, or record John's 1e4ff32c 'first run: only the aggregators' as the narrowed scope on the row. Nothing is closed here.",
+      "found_by": "auditor:routine:work-quality",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "contradiction",
+      "check_slug": "quality-shipped-vs-asked",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-811 (title; status delivered, updated_at 2026-11-25 18:01:29Z)",
+          "text": "Bill's first attended scan, the Bid Board page, and the routine switched on"
+        },
+        {
+          "location": "backlog_items:AGT-811 (description)",
+          "text": "John approved the routine running Monday and Thursday at 4:30 AM Central, so it is switched on once the attended scan passes."
+        },
+        {
+          "location": "docs/runbooks/gov-sales-agent.md:74",
+          "text": "| enabled | `false` | `false` | the principal's hand, alone |"
+        },
+        {
+          "location": "docs/runbooks/gov-sales-agent.md:75",
+          "text": "| routine id | not yet created | not yet created | filled only when the attended session creates the routine, never a placeholder |"
+        },
+        {
+          "location": "public.ai_activity_log where feature like 'sales-%' (read-only, measured 2026-11-30T11:31Z)",
+          "text": "2 rows in all: sales-scan:gs-scan-intent:depth0 at 2026-11-25 17:58:54Z and sales-scan:agency-crawl:depth0 at 2026-11-25 18:00:06Z; none on Thursday 2026-11-26 or Monday 2026-11-30 after 10:30Z"
+        },
+        {
+          "location": "public.agent_routines; public.sales_records (read-only, measured 2026-11-30)",
+          "text": "agent_routines holds 2 rows (victoria-daily-check, platform-invariants-daily), none for Bill; newest sales_records solicitation or rating row created_at 2026-11-25 16:18:50Z; 0 status rows, 0 reminder rows"
+        }
+      ],
+      "governing_fact": "AGT-811 reads delivered with 'the routine switched on' in its title, while the runbook still records both Bill routines as enabled false and not yet created, and no scan has been logged on either scheduled day since.",
+      "confidence": "medium",
+      "proposed_resolution": "The live record wins: AGT-811 stays partial until bill-solicitation-scan exists and is on, with its id written to gov-sales-agent.md:75. Switching a routine on is John's hand alone (gov-sales-agent.md:65), so this is routed to him, not repaired. Unsure: a routine created outside agent_routines would not show there.",
+      "found_by": "auditor:routine:work-quality",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "contradiction",
+      "check_slug": "quality-shipped-vs-asked",
+      "locations": [
+        {
+          "location": "backlog_items:AGT-791 (description, Fix; status delivered)",
+          "text": "Then re-grade the two verdicts against the real paths and decide whether verdict 0d74df34's ladder reset is reversed."
+        },
+        {
+          "location": "docs/kickoffs/v7.0.1116-AGT-791-pin-check-reads-graded-commit.md:12",
+          "text": "**D5** AGT-770 and AGT-781 are re-graded by `scripts/regrade-current.js`; AGT-523 was approved 7 minutes later."
+        },
+        {
+          "location": "runner_cycles:6343e988-4252-477a-8487-3d547ea3ccd7 (notes, STEP 7 T4 re-grades)",
+          "text": "AGT-781 came back UNGRADABLE, exit 1, recorded 6da29139-7148-411f-826e-2738b8f7ddcb: \"baseline NARROWER than the set being graded: 1 of the 7 graded tests is absent from the 6 tests the baseline measured\" (agt-781-company-knowledge-records.test.mjs) — the lane refused rather than guess, and the PRIOR BLOCK STANDS."
+        },
+        {
+          "location": "runner_verdicts (backlog_id AGT-781, newest row, created_at 2026-11-21 16:34:04Z, graded_sha 9db0cb7, verdict block); backlog_items:AGT-781 status delivered",
+          "text": "pin left behind (AGT-328): the kickoff declares 3 regression tests repin and 3 are not in this delivery's changed files (the changed-file list could not be read"
+        }
+      ],
+      "governing_fact": "AGT-791 asked for both false pin blocks to be re-graded; AGT-770 was re-graded to approve on 2026-11-25, but AGT-781's re-grade was refused as ungradable, so its newest verdict is still the block AGT-791 proved false.",
+      "confidence": "medium",
+      "proposed_resolution": "The ticket's sentence wins (finding d11b37ee, ticketed as AGT-791): AGT-791 is partial until AGT-781 carries a verdict graded on commit 9db0cb7's own file list, or a row is filed for the narrower-baseline refusal (record 6da29139) that names AGT-781 as owed. The Designer's D4 call on the ladder reset stands as recorded.",
+      "found_by": "auditor:routine:work-quality",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "other",
+      "check_slug": "other",
+      "locations": [
+        {
+          "location": "docs/runbooks/auditor-routine.md:95",
+          "text": "ship_summary (latest runner_cycles.notes for that item, first 1500), verdict (latest runner_verdicts row)"
+        },
+        {
+          "location": "task_context.shipped[AGT-810].ship_summary (verdict.cycle_id 48a1f31c-3e38-448e-b66a-48450d346b4d, created 2026-11-25) -- byte-identical to shipped[AGT-787].ship_summary (verdict.cycle_id 3e658ea7-af02-4784-a861-11f5f4b9c21e, 2026-11-27)",
+          "text": "stamp check PASSED (get_trigger trig_017TZ3JZcLBK6AYH6DKURqMH stored prompt matches this fire verbatim). tokens_at_open: unmeasured (get_session returned no external_metadata.usage object on this surface; context_usage.used_tokens 0)."
+        },
+        {
+          "location": "task_context.shipped[AGT-570].ship_summary (verdict.cycle_id ff63d40d-f057-4381-9b77-8dee3c5e4a25, created 2026-11-16) -- byte-identical to shipped[AGT-508].ship_summary",
+          "text": "Chained from cycle 28be916a-fbe0-41eb-b552-4ef89e78c195 (outcome shipped, AGT-558 v7.0.1138); drain_chain_gate verdict continue — Prime Directive §2e."
+        },
+        {
+          "location": "task_context.shipped[AGT-554].ship_summary (verdict.cycle_id 6b26cf3b-95fc-4842-ade6-f14bbf8931c1)",
+          "text": "Chained from cycle 3f0654d0-89de-4624-93d2-b640544d658b (outcome shipped, AGT-789 v7.0.1140); drain_chain_gate verdict continue."
+        }
+      ],
+      "governing_fact": "The ship summary handed to this review is the newest cycle note that mentions the ticket id, not the note of the cycle that shipped it: 3 pairs of tickets carry one identical summary and 8 of 10 summaries describe another ticket's cycle.",
+      "confidence": "high",
+      "proposed_resolution": "runner_verdicts.cycle_id wins as the ship cycle: auditor-routine.md:95 should read the notes of the verdict's own cycle_id (falling back to the cycle whose commit carries the version), so each shipped row is judged on its own record. A runbook edit for its owner; nothing is changed here.",
+      "found_by": "auditor:routine:work-quality",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "other",
+      "check_slug": "advisor-model-change",
+      "confidence": "high",
+      "governing_fact": "Which Fable the nightly backlog ranking records: scripts/rank-backlog.js writes the literal claude-fable-5-1 into every cycle and audit row, while the judgment lane and the prioritizer's own Skill rows have named claude-fable-5-2 since 2026-11-27.",
+      "locations": [
+        {
+          "location": "scripts/rank-backlog.js:475 (clone /home/user/deepbench-frontend, HEAD cb9cfb5, read 2026-11-30) — writeCycle(), the runner_cycles row body",
+          "text": "      model: 'claude-fable-5-1',"
+        },
+        {
+          "location": "scripts/rank-backlog.js:663 (same clone, read 2026-11-30) — the agent-log.js call that writes the ai_activity_log row",
+          "text": "      `--agent=${AGENT}`, `--capability=${CAPABILITY}`, '--model=claude-fable-5-1',"
+        },
+        {
+          "location": "task_context.platform_facts.lanes[2] — public.runner_model_lanes row lane='judgment', field model_id; public.model_assignments job_kind='lane' job_key='judgment' re-read 2026-11-30T11:29Z, same model_id, decision_id 0c3413a2-6fd6-494b-8974-52d0788a9349",
+          "text": "{\"lane\":\"judgment\",\"model_id\":\"claude-fable-5-2\",\"purpose\":\"Judgment-dense delegated steps: kickoff design for P1-P5, root-cause diagnosis, invention scoring, P1-P4 classification (register B21).\",\"updated_at\":\"2026-11-27T11:00:21.509826+00:00\",\"updated_by\":\"model-watch-2026-11-27\"}"
+        },
+        {
+          "location": "public.runner_decisions id 0c3413a2-6fd6-494b-8974-52d0788a9349 (kind model-assignment, decided_at 2026-11-27T11:00:21.509826+00:00), field summary, read 2026-11-30",
+          "text": "lane/judgment claude-fable-5-1 -> claude-fable-5-2"
+        },
+        {
+          "location": "public.skill_profiles, slug in (pz-rank-intent, pz-identity, pz-behavior, pz-guardrails, pz-classify-intent, pz-knowledge-john, pz-knowledge-classes), field llm_model, read 2026-11-30; and count grouped by llm_model",
+          "text": "claude-fable-5-2 on all seven; table-wide claude-fable-5-2: 109 rows, claude-fable-5-1: 0 rows"
+        },
+        {
+          "location": "public.runner_cycles where stamp like 'session rank-backlog%' and started_at >= 2026-11-27T11:00:21Z, fields id / started_at / model, read 2026-11-30",
+          "text": "e2a72992-9979-4959-841f-001bd30223a9 2026-11-28T06:46:33.217+00:00 claude-fable-5-1; 80fabf60-9755-4de4-bbda-f3694cf9dfba 2026-11-29T06:46:55.201+00:00 claude-fable-5-1; e83c7988-fecc-4e97-b740-f20f52adde01 2026-11-30T06:46:13.278+00:00 claude-fable-5-1"
+        },
+        {
+          "location": "https://platform.claude.com/docs/en/about-claude/pricing — 'Model pricing' table rows, retrieved 2026-11-30",
+          "text": "| Claude Fable 5.2 | $8 / MTok | $10 / MTok | $16 / MTok | $0.20 / MTok<sup>1</sup> | $40 / MTok |\n| Claude Fable 5.1 | $10 / MTok | $12.50 / MTok | $20 / MTok | $0.25 / MTok<sup>1</sup> | $50 / MTok |"
+        },
+        {
+          "location": "CLAUDE-DESIGN.md:279 (same clone, read 2026-11-30)",
+          "text": "**with the `model` param set to the assembly's own `llm.model` — read it out of `scripts/agent-prompt.js --json`, never from the kickoff's prose and never from memory — and never omitted."
+        },
+        {
+          "location": "SPEND — public.ai_activity_log where model='claude-fable-5-1' and created_at >= 2026-11-27T11:00:21Z (after the lane moved), fields created_at / feature / agent_id / input_tokens / output_tokens, read 2026-11-30T11:29Z",
+          "text": "3 rows, all feature rank-backlog:pz-rank-intent:depth0, agent_id prioritizer: 2026-11-28T06:47:39.032+00:00 input 0 output 0; 2026-11-29T06:48:24.282+00:00 input 100985 output 0; 2026-11-30T06:47:42.841+00:00 input 0 output 0 — cost_usd NULL on all three"
+        },
+        {
+          "location": "SPEND — public.model_pricing rows, fields input_per_1k / output_per_1k, read 2026-11-30",
+          "text": "claude-fable-5-1 0.01 / 0.05; claude-fable-5-2 0.008 / 0.04"
+        }
+      ],
+      "proposed_resolution": "public.model_assignments (job_key='judgment') wins: decision 0c3413a2 moved the lane on 2026-11-27 and CLAUDE-DESIGN.md:279 says the model is read from the assembly's llm.model, never typed. Have scripts/rank-backlog.js:475 and :663 take that value. No money: it corrects which price row the nightly rank is costed at (Fable 5.2 is the cheaper one).",
+      "found_by": "auditor:routine:advisor",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "other",
+      "check_slug": "advisor-model-change",
+      "confidence": "medium",
+      "governing_fact": "Whether the orchestrator lane has had a graded trial against claude-opus-5-5 ($4/$20 vs Opus 5's $5/$25): no. The 2026-11-27 watch skipped it on the 28-day dedupe, which counts the 2026-11-06 trial whose own record says it graded nothing. Fourth week on claude-opus-5.",
+      "locations": [
+        {
+          "location": "task_context.platform_facts.lanes[0] — public.runner_model_lanes row lane='orchestrator', field model_id; public.model_assignments job_kind='lane' job_key='orchestrator' re-read 2026-11-30T11:29Z, same model_id, decision_id null, trial_evidence []",
+          "text": "{\"lane\":\"orchestrator\",\"model_id\":\"claude-opus-5\",\"purpose\":\"Parent cycle: orchestrates, codes, QAs, ships (register B21).\",\"updated_at\":\"2026-09-02T23:17:49.529179+00:00\",\"updated_by\":\"ses-313-coding\"}"
+        },
+        {
+          "location": "https://platform.claude.com/docs/en/about-claude/models/overview — 'Latest models', retrieved 2026-11-30",
+          "text": "If you’re unsure which model to use, start with [Claude Opus 5.5](https://platform.claude.com/docs/en/models/opus-5-5/overview) for most workloads."
+        },
+        {
+          "location": "https://platform.claude.com/docs/en/about-claude/pricing — 'Model pricing' table rows, retrieved 2026-11-30",
+          "text": "| Claude Opus 5.5 | $4 / MTok | $5 / MTok | $8 / MTok | $0.20 / MTok<sup>2</sup> | $20 / MTok |\n| Claude Opus 5 | $5 / MTok | $6.25 / MTok | $10 / MTok | $0.50 / MTok | $25 / MTok |"
+        },
+        {
+          "location": "https://platform.claude.com/docs/en/about-claude/model-deprecations — 'Model status' table rows, retrieved 2026-11-30",
+          "text": "| claude-opus-5-5 | Active | N/A | Not sooner than September 22, 2027 |\n| claude-opus-5 | Active | N/A | Not sooner than July 24, 2027 |"
+        },
+        {
+          "location": "public.runner_decisions id 05e3cf90-df86-4fb5-be8e-68098bd9bf7b (kind model-keep, summary \"lane/orchestrator keeps claude-opus-5\", decided_at 2026-11-27T11:00:21.509826+00:00, session_name model-watch-2026-11-27), field reasoning, read 2026-11-30",
+          "text": "No trial ran for this row this run, so keep. The candidate claude-opus-5-5 was removed by the 28-day dedupe before any trial - it was already named in a model-report row inside the last 28 days - so there is no evidence to apply the rule to, and I am not treating the skipped trial as either a pass or a fail."
+        },
+        {
+          "location": "public.runner_decisions id 0fa3a85f-9d9d-4a19-a565-823f5d69c779 (kind model-keep, decided_at 2026-11-06T10:19:16.326332+00:00), field reasoning, read 2026-11-30 — the trial the dedupe counts",
+          "text": "None passed - but none of the three failures grades the model. Each died in 0.25-0.41 minutes with 'outside-kickoff: node_modules' because the replay symlinks node_modules into its scratch worktree"
+        },
+        {
+          "location": "docs/runbooks/model-watch-routine.md:102-105 (clone /home/user/deepbench-frontend, HEAD cb9cfb5, read 2026-11-30)",
+          "text": "Remove any pair already named in a `model-report` row of the last 28 days:\n```sql\nexists (select 1 from public.runner_decisions where kind = 'model-report' and decided_at > now() - interval '28 days'\n        and reasoning like '%' || job_kind || '/' || job_key || '->' || candidate || '%')"
+        },
+        {
+          "location": "public.runner_decisions id 898e3aa4-81f5-4ed2-8f0d-4a0fbcc706e0 (kind model-report, decided_at 2026-11-27T11:02:57.884405+00:00), fields summary and reasoning, read 2026-11-30",
+          "text": "model-watch 2026-11-27: releases 2, retirements 22, watch reviewed 0, trials 1, switched 1, kept 4, reverted 0 [...] the SAME one pair reads deduped - lane/orchestrator->claude-opus-5-5, genuinely so, since the 2026-11-06 row carries it under trials: and its window closes about 2026-12-04."
+        },
+        {
+          "location": "public.backlog_items, backlog_id in (AGT-704, AGT-522), fields status / title / updated_at, read 2026-11-30",
+          "text": "AGT-704 open \"No lane can move to a cheaper current model, because the trial harness cannot grade the replay the move needs\" (updated_at 2026-11-16T12:05:35.443281+00:00); AGT-522 partial (updated_at 2026-11-20T02:21:18.303874+00:00)"
+        },
+        {
+          "location": "public.audit_findings fingerprints 347ceceae09708e1 (2026-W46), 5ed921b394b49f92 (2026-W47) and aaebdbaa825cb760 (2026-W48), check_slug advisor-model-change, fields status / filed_backlog_id, read 2026-11-30",
+          "text": "ticketed, AGT-704; ticketed, AGT-704; ticketed, AGT-704 — none ruled not-a-defect"
+        },
+        {
+          "location": "SPEND — public.runner_cycles, started_at >= now() - 7 days, model='claude-opus-5', read 2026-11-30T11:29Z",
+          "text": "254 rows, 31 that ran (outcome not did_not_run); est_tokens_dev sum 39521681; est_tokens_qa sum 0; 29 of the 31 that ran carry a NULL in one token column"
+        },
+        {
+          "location": "SPEND — public.ai_activity_log, created_at >= now() - 7 days, model='claude-opus-5', read 2026-11-30T11:29Z",
+          "text": "85 rows; input_tokens 140367; output_tokens 0; cache_read_input_tokens NULL; cost_usd NULL on 85 of 85"
+        },
+        {
+          "location": "SPEND — public.model_pricing rows, fields input_per_1k / output_per_1k / cache_read_per_1k, read 2026-11-30",
+          "text": "claude-opus-5 0.005 / 0.025 / null; claude-opus-5-5 0.004 / 0.02 / 0.0002"
+        }
+      ],
+      "proposed_resolution": "public.model_assignments wins and moves only on a passing trial (decision 05e3cf90, 2026-11-27). Under AGT-704, have docs/runbooks/model-watch-routine.md's dedupe count only a trial that graded the model, so this pair is re-run now the harness is repaired, not after 2026-12-04. Costs no money: Opus 5.5 is cheaper on every line.",
+      "found_by": "auditor:routine:advisor",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "other",
+      "check_slug": "advisor-limit-hit",
+      "confidence": "medium",
+      "governing_fact": "How often the subscription's weekly pool stopped the runner this window: 117 pre-boot refusals (68 weekly pace, 49 weekly wall), a fourth week running (127, 164, 162), with the meter at 96% on 2026-11-26 and 0 of 32 cycles shipping that day.",
+      "locations": [
+        {
+          "location": "task_context.limits_hit — the weekly_pace rows",
+          "text": "{\"outcome\":\"did_not_run\",\"last_step\":\"step 0 — pre-boot refusal (weekly_pace)\",\"count\":67} [...] {\"outcome\":\"did_not_run\",\"last_step\":\"step 9 — record written (wall stop: weekly pace)\",\"count\":1}"
+        },
+        {
+          "location": "task_context.limits_hit — the weekly_wall rows",
+          "text": "{\"outcome\":\"did_not_run\",\"last_step\":\"step 0 — pre-boot refusal (weekly_wall)\",\"count\":47} [...] {\"outcome\":\"did_not_run\",\"last_step\":\"step 0 - pre-boot refusal (weekly_wall)\",\"count\":2}"
+        },
+        {
+          "location": "public.runner_cycles, started_at >= now() - 7 days, counted per America/Chicago day (pace = last_step ilike '%weekly_pace%' or '%weekly pace%', wall = ilike '%weekly_wall%'), read 2026-11-30T11:29Z",
+          "text": "2026-11-23 pace 23 wall 0 shipped 1 total 27; 2026-11-24 pace 28 wall 0 shipped 7 total 39; 2026-11-25 pace 15 wall 17 shipped 4 total 39; 2026-11-26 pace 0 wall 32 shipped 0 total 32; 2026-11-27 pace 0 wall 0 shipped 8 total 40; 2026-11-28 pace 2 wall 0 shipped 4 total 36; 2026-11-29 pace 0 wall 0 shipped 6 total 37; 2026-11-30 pace 0 wall 0 shipped 12 total 20"
+        },
+        {
+          "location": "public.runner_usage_readings, highest all_models_pct / fable_pct per America/Chicago day, read 2026-11-30",
+          "text": "2026-11-23 66 / 61; 2026-11-24 85 / 77; 2026-11-25 91 / 83; 2026-11-26 96 / 88; 2026-11-27 14 / 12; 2026-11-28 21 / 15; 2026-11-29 33 / 24; 2026-11-30 44 / 35"
+        },
+        {
+          "location": "task_context.platform_facts.budget[0] — public.runner_budget month 2026-11",
+          "text": "{\"month\":\"2026-11\",\"month_cap_usd\":100,\"day_default_usd\":5,\"updated_at\":\"2026-11-02T20:56:29.918805+00:00\",\"runner_day_token_allowance\":10000000,\"stale_fallback_tokens\":3000000,\"weekly_rest_pct\":90,\"runner_share_pct\":50,\"final_day_rest_pct\":90}"
+        },
+        {
+          "location": "public.audit_findings fingerprints 26344c22e7cf3a9b (2026-W46), 3b4ee308d6d392d3 (2026-W47) and 49cc54773740314e (2026-W48), check_slug advisor-limit-hit, fields status / john_call / filed_backlog_id, read 2026-11-30",
+          "text": "escalated, money, null; escalated, money, null; escalated, money, null — none ruled not-a-defect, none answered"
+        },
+        {
+          "location": "https://claude.com/pricing — individual plan cards, retrieved 2026-11-30 (read through a page summariser; quoted fragments as it returned them)",
+          "text": "Max: \"$100\" (\"Per month\") — \"5x Pro usage\" every 5 hours and every week*. Ultra: \"$200\" (\"Per month\") — \"No 5-hour limit\"‡ and \"10x Pro usage\" every week*. *\"Usage limits apply.\""
+        }
+      ],
+      "proposed_resolution": "Money call, yours, and I assume nothing: both stops are your pace and wall rules working, and docs/runbooks/runner-cycle.md stays their home. Only a bigger weekly pool removes them: Ultra ($200/mo) lists 10x Pro weekly usage against Max's 5x; which plan you hold was not read this run. The no-money lever is the Opus 5.5 lane trial above.",
+      "found_by": "auditor:routine:advisor",
+      "finding_type": "defect"
+    },
+    {
+      "kind": "contradiction",
+      "check_slug": "routine-prompt-drift",
+      "locations": [
+        {
+          "location": "routine/trig_017TZ3JZcLBK6AYH6DKURqMH/prompt",
+          "text": "cycle 146b6514-70eb-4507-a0b6-4e7ae8e11ae4: tokens_at_open: 0 (basis fresh-session). Stamp check passed: prompt matches stored routine trig_017TZ3JZcLBK6AYH6DKURqMH verbatim. Meter self-read id 776d2a7d-1cf7-47a5-a8d5-6fee8f7d9204 (all_models 34%, fable 24%). Gate: should_boot true, reason pickable, pick AGT-474 (selfbuild lane). | Walls clea"
+        },
+        {
+          "location": "docs/runbooks/routine-prompt.md:42",
+          "text": "<!-- ROUTINE-PROMPT-BEGIN -->"
+        }
+      ],
+      "governing_fact": "the live routine prompt must equal its repo block (the repo is the source)",
+      "confidence": "medium",
+      "proposed_resolution": "update the live routine from the repo block on John's word (routine-prompt.md update rule), or fix the block",
+      "found_by": "check-routine-prompt:runner",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "suite-red",
+      "kind": "other",
+      "family": "service",
+      "locations": [
+        {
+          "location": "tests/regression/agt-142-model-catalog.test.mjs",
+          "text": "lane judgment model moved from the measured claude-fable-5-1 | + actual - expected | + 'claude-fable-5-2' | - 'claude-fable-5-1' | ^"
+        }
+      ],
+      "governing_fact": "the full regression run (AGT-391) read this test red",
+      "confidence": "high",
+      "proposed_resolution": "repair ticket for the Development Manager",
+      "found_by": "auditor:routine:suite",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "suite-red",
+      "kind": "other",
+      "family": "service",
+      "locations": [
+        {
+          "location": "tests/regression/agt-145-sync-routine-models.test.mjs",
+          "text": "step 1's probe runs claude-fable-5-1 but model_catalog's current Fable row is claude-fable-5-2 -- the pinned meter command (ses-398-meter-self-read holds it byte-identical) is asking a model the catal | + actual - expected | + 'claude-fable-5-2' | - 'claude-fable-5-1' | ^"
+        }
+      ],
+      "governing_fact": "the full regression run (AGT-391) read this test red",
+      "confidence": "high",
+      "proposed_resolution": "repair ticket for the Development Manager",
+      "found_by": "auditor:routine:suite",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "suite-red",
+      "kind": "other",
+      "family": "service",
+      "locations": [
+        {
+          "location": "tests/regression/agt-146-model-watch-routine.test.mjs",
+          "text": "D registry: ses-355-routine-prompt.test.mjs still green (got 1):   [FAIL] ses-355-routine-prompt.test.mjs -- step 1's probe runs claude-fable-5-1 but model_catalog's current Fable row is claude-fable- | + actual - expected | + 'claude-fable-5-2' | - 'claude-fable-5-1' | ^ | 1 !== 0"
+        }
+      ],
+      "governing_fact": "the full regression run (AGT-391) read this test red",
+      "confidence": "high",
+      "proposed_resolution": "repair ticket for the Development Manager",
+      "found_by": "auditor:routine:suite",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "suite-red",
+      "kind": "other",
+      "family": "service",
+      "locations": [
+        {
+          "location": "tests/regression/agt-148-model-trial.test.mjs",
+          "text": "lane dry-run exited 4: jobs: 1 of 3 needed"
+        }
+      ],
+      "governing_fact": "the full regression run (AGT-391) read this test red",
+      "confidence": "high",
+      "proposed_resolution": "repair ticket for the Development Manager",
+      "found_by": "auditor:routine:suite",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "suite-red",
+      "kind": "other",
+      "family": "service",
+      "locations": [
+        {
+          "location": "tests/regression/agt-151-build-trial.test.mjs",
+          "text": "the trial runner's own baseline tests must all stay green: | - tests/regression/agt-148-model-trial.test.mjs — RED (exit 1): [FAIL] agt-148-model-trial.test.mjs -- lane dry-run exited 4: jobs: 1 of 3 needed | - tests/regression/ses-313-model-lanes.test.mjs — RED (exit 1): [FAIL] ses-313-model-lanes.test.mjs -- runner_model_lanes.judgment.model_id (\"claude-fable-5-2\") does not match docs/governance/MODEL-LA | - tests/regression/agt-150-model-assignment.test.mjs — green | Red set: 2 of 3 | Instrument: scripts/baseline-red-set.js (one child process per test file)"
+        }
+      ],
+      "governing_fact": "the full regression run (AGT-391) read this test red",
+      "confidence": "high",
+      "proposed_resolution": "repair ticket for the Development Manager",
+      "found_by": "auditor:routine:suite",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "suite-red",
+      "kind": "other",
+      "family": "service",
+      "locations": [
+        {
+          "location": "tests/regression/agt-304-pricing-mirror.test.mjs",
+          "text": "AGT-304: 1 part(s) failed"
+        }
+      ],
+      "governing_fact": "the full regression run (AGT-391) read this test red",
+      "confidence": "high",
+      "proposed_resolution": "repair ticket for the Development Manager",
+      "found_by": "auditor:routine:suite",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "suite-red",
+      "kind": "other",
+      "family": "service",
+      "locations": [
+        {
+          "location": "tests/regression/agt-452-victoria-rows.test.mjs",
+          "text": "1 arm(s) failed: | [arm B the record equals the live rows, byte for byte] FAIL -- the record has DRIFTED from the live rows at section line 115: file \"  if r.llm_model is distinct from $r452$claude-fable-5-1$r452$\" vs l"
+        }
+      ],
+      "governing_fact": "the full regression run (AGT-391) read this test red",
+      "confidence": "high",
+      "proposed_resolution": "repair ticket for the Development Manager",
+      "found_by": "auditor:routine:suite",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "suite-red",
+      "kind": "other",
+      "family": "service",
+      "locations": [
+        {
+          "location": "tests/regression/agt-487-held-source-echo.test.mjs",
+          "text": "1 arm(s) failed: | [arm C vc-reorganize-intent: both headings once, and the mirror still matches] FAIL -- victoria-rows-mirror.js --check must exit 0; got 1 stdout=AGT-452 DRIFT at line 161: file has \"  if r.llm_model i | stderr= | 1 !== 0"
+        }
+      ],
+      "governing_fact": "the full regression run (AGT-391) read this test red",
+      "confidence": "high",
+      "proposed_resolution": "repair ticket for the Development Manager",
+      "found_by": "auditor:routine:suite",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "suite-red",
+      "kind": "other",
+      "family": "service",
+      "locations": [
+        {
+          "location": "tests/regression/agt-722-career-writer.test.mjs",
+          "text": "F live renders: writing-draft prompt_bytes 327977 under 200000"
+        }
+      ],
+      "governing_fact": "the full regression run (AGT-391) read this test red",
+      "confidence": "high",
+      "proposed_resolution": "repair ticket for the Development Manager",
+      "found_by": "auditor:routine:suite",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "suite-red",
+      "kind": "other",
+      "family": "service",
+      "locations": [
+        {
+          "location": "tests/regression/agt-725-laura-fixed-reads.test.mjs",
+          "text": "D live renders: writing-draft prompt_bytes 330835 under 200000"
+        }
+      ],
+      "governing_fact": "the full regression run (AGT-391) read this test red",
+      "confidence": "high",
+      "proposed_resolution": "repair ticket for the Development Manager",
+      "found_by": "auditor:routine:suite",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "suite-red",
+      "kind": "other",
+      "family": "service",
+      "locations": [
+        {
+          "location": "tests/regression/agt-805-store-f.test.mjs",
+          "text": "E live renders: writing-draft: the career_offering id appears exactly once outside the Library catalog | 2 !== 1"
+        }
+      ],
+      "governing_fact": "the full regression run (AGT-391) read this test red",
+      "confidence": "high",
+      "proposed_resolution": "repair ticket for the Development Manager",
+      "found_by": "auditor:routine:suite",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "suite-red",
+      "kind": "other",
+      "family": "service",
+      "locations": [
+        {
+          "location": "tests/regression/agt-810-bill-call-path.test.mjs",
+          "text": "F live renders: 44b545a2-078a-4b83-b354-95e0c585ffed carries a website_url"
+        }
+      ],
+      "governing_fact": "the full regression run (AGT-391) read this test red",
+      "confidence": "high",
+      "proposed_resolution": "repair ticket for the Development Manager",
+      "found_by": "auditor:routine:suite",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "suite-red",
+      "kind": "other",
+      "family": "service",
+      "locations": [
+        {
+          "location": "tests/regression/agt-90-fable-temperature.test.mjs",
+          "text": "7 live skill_profiles row(s) store a temperature their model family rejects: gs-ask-intent=0.3, gs-behavior=0.3, gs-guardrails=0.2, gs-identity=0.3, gs-knowledge-method=0.2, gs-rate-intent=0.2, gs-sca | + actual - expected | + [ | +   { | +     id: '86ea6813-b5eb-4a8e-b7f2-8df95e99f32a', | +     llm_model: 'claude-sonnet-5-5', | +     slug: 'gs-ask-intent', | +     temperature: 0.3 | +   }, | +   { | +     id: 'bd08fc63-fe68-47ab-a1e0-1bab76a90101', | +     llm_model: 'claude-sonnet-5-5', | +     slug: 'gs-behavior', | +     temperature: 0.3 | +   }, | +   { | +     id: '1f1c9ae9-1c79-47c1-9430-97dec91c48e9', | +     llm_model: 'claude-sonnet-5-5', | +     slug: 'gs-guardrails', | +     temperature: 0.2 | +   }, | +   { | +     id: 'e457f0e7-a2d6-4cd8-8681-5117b36fd7da', | +     llm_model: 'claude-sonnet-5-5', | +     slug: 'gs-identity', | +     temperature: 0.3 | +   }, | +   { | +     id: 'bb226a0a-173e-46cd-9fb2-a7743fde7861', | +     llm_model: 'claude-sonnet-5-5', | +     slug: 'gs-knowledge-method', | +     temperature: 0.2 | +   }, | +   { | +     id: 'ce841e7b-268a-4ba3-97df-00c00ae08c89', | +     llm_model: 'claude-sonnet-5-5', | +     slug: 'gs-rate-intent', | +     temperature: 0.2 | +   }, | +   { | +     id: 'ae781e34-14b5-4199-ba23-bd8ddfa4df84', | +     llm_model: 'claude-sonnet-5-5', | +     slug: 'gs-scan-intent', | +     temperature: 0.2 | +   } | + ] | - []"
+        }
+      ],
+      "governing_fact": "the full regression run (AGT-391) read this test red",
+      "confidence": "high",
+      "proposed_resolution": "repair ticket for the Development Manager",
+      "found_by": "auditor:routine:suite",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "suite-red",
+      "kind": "other",
+      "family": "service",
+      "locations": [
+        {
+          "location": "tests/regression/log-149-api-dollars-ledger.test.mjs",
+          "text": "LOG-149: 1 part(s) failed"
+        }
+      ],
+      "governing_fact": "the full regression run (AGT-391) read this test red",
+      "confidence": "high",
+      "proposed_resolution": "repair ticket for the Development Manager",
+      "found_by": "auditor:routine:suite",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "suite-red",
+      "kind": "other",
+      "family": "service",
+      "locations": [
+        {
+          "location": "tests/regression/ses-313-model-lanes.test.mjs",
+          "text": "runner_model_lanes.judgment.model_id (\"claude-fable-5-2\") does not match docs/governance/MODEL-LANES-SNAPSHOT.md (\"claude-fable-5-1\") -- re-export the snapshot | + actual - expected | + 'claude-fable-5-2' | - 'claude-fable-5-1' | ^"
+        }
+      ],
+      "governing_fact": "the full regression run (AGT-391) read this test red",
+      "confidence": "high",
+      "proposed_resolution": "repair ticket for the Development Manager",
+      "found_by": "auditor:routine:suite",
+      "finding_type": "defect"
+    },
+    {
+      "check_slug": "suite-red",
+      "kind": "other",
+      "family": "service",
+      "locations": [
+        {
+          "location": "tests/regression/ses-355-routine-prompt.test.mjs",
+          "text": "step 1's probe runs claude-fable-5-1 but model_catalog's current Fable row is claude-fable-5-2 -- the pinned meter command (ses-398-meter-self-read holds it byte-identical) is asking a model the catal | + actual - expected | + 'claude-fable-5-2' | - 'claude-fable-5-1' | ^"
+        }
+      ],
+      "governing_fact": "the full regression run (AGT-391) read this test red",
+      "confidence": "high",
+      "proposed_resolution": "repair ticket for the Development Manager",
+      "found_by": "auditor:routine:suite",
+      "finding_type": "defect"
+    }
+  ],
+  "carried": [
+    {
+      "kind": "competing-purpose",
+      "locations": [
+        {
+          "text": "this delivery changes scripts/verifier.js -- the verification itself. Charter premise 3: \"no change certifies itself; a fresh-context verifier must pass it.\" The verdict stands; the auto-done bar does not apply.",
+          "location": "runner_verdicts:e5854994-82f7-406c-a7f5-c23862cdaf0c auto_done_reason"
+        },
+        {
+          "text": "2026-11-27T20:55:18.611761+00:00",
+          "location": "runner_verdicts:e5854994-82f7-406c-a7f5-c23862cdaf0c ladder_applied_at"
+        },
+        {
+          "text": "verdict_ladder_signal: promote AND RUNG UP — determinism_removal streak 9 -> 10, rung 1 -> 2 (every fifth promote signal)",
+          "location": "runner_cycles:6c6ca889-5802-4801-8e76-c877e7373a96 notes (step 7a)"
+        },
+        {
+          "text": "an `approve` promotes the ticket's work\n  class (streak +1, and a rung on every fifth)",
+          "location": "docs/runbooks/runner-cycle.md:3054-3055"
+        },
+        {
+          "text": "A rung never lets a change grade itself -- charter premise\n// 3 is not a class rule and no amount of earned autonomy reaches it.",
+          "location": "scripts/verifier.js:348-349"
+        },
+        {
+          "text": "rung: 2; streak: 10; auto_done_rung: 3 — class_autonomy(): auto_done false, extra_files 0, extra_tasks 0",
+          "location": "runner_ladder:determinism_removal with runner_settings.auto_done_rung (read 2026-11-27)"
+        }
+      ],
+      "governing_fact": "An approve written on a delivery that edits scripts/verifier.js is refused the auto-done bar as self-certifying, yet counts as a promote toward the rung that grants that bar; this session's three promotes (streak 7 to 10) were all of that kind, two on one unclosed ticket.",
+      "confidence": "medium",
+      "proposed_resolution": "No rule was broken: the arithmetic is as runner-cycle.md:3054 writes it and rung 2 buys nothing yet. Charter premise 3 (verifier.js:348) should win: have ladder_apply_signal() skip, or hold for a fresh-context pass, an approve whose auto_done_reason is the self-certification refusal — decided before determinism_removal reaches rung 3. Home: one tooling ticket.",
+      "status": "open",
+      "ruling": null,
+      "ruled_by": null,
+      "ruled_at": null,
+      "found_by": "carry:2026-W48",
+      "finding_type": "defect"
+    }
+  ],
+  "gone": [
+    {
+      "fingerprint": "49311235258f5d8c",
+      "from_week": "2026-W48",
+      "located": 0,
+      "total": 5,
+      "governing_fact": "Only the regression gate's green text changed in v7.0.1128: on verdict e5854994 the build and hygiene gates still record their last three raw lines, the hygiene text cut mid-word with no count or gate conclusion, while the ship card says every passing gate now leads with both numbers."
+    },
+    {
+      "fingerprint": "fdda0cbd404388fc",
+      "from_week": "2026-W48",
+      "located": 0,
+      "total": 1,
+      "governing_fact": "Ticket Owner check claim-on-closed holds open judgment rows a capability must decide"
+    },
+    {
+      "fingerprint": "80979ffeded4810b",
+      "from_week": "2026-W48",
+      "located": 0,
+      "total": 1,
+      "governing_fact": "the heartbeat command runner-cycle.md step 7 puts in the Builder's task_context loses its step label: --step= takes a value containing spaces, so an unquoted value reaches cycle-heartbeat.js as its first word alone and runner_cycles.last_step records '7' instead of the task"
+    },
+    {
+      "fingerprint": "c9106a66a77e8bc7",
+      "from_week": "2026-W48",
+      "located": 0,
+      "total": 1,
+      "governing_fact": "the Designer composes a kickoff's Lanes: model declaration from the models named in recent kickoff files rather than from the live runner_model_lanes row, so the declaration is right only while the lane has not moved"
+    },
+    {
+      "fingerprint": "20a01eca48efa160",
+      "from_week": "2026-W48",
+      "located": 0,
+      "total": 3,
+      "governing_fact": "No live CI conclusion carries a test count, so today every re-graded gate line states that the count was not published; the ship card's plain_after tells you every line now carries the count and that a green can be sized."
+    }
+  ]
+}
