@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1146 | scripts/check-anthropic-quota.js | asks the platform API limits before the billable probe (John 2026-12-01)
 // DeepBench v7.0.313 | scripts/check-anthropic-quota.js | SES-66
 // FEATURE: SES-66 -- the account-wide Anthropic usage cap gets the pre-flight check the Vercel
 // deploy quota has had since SES-015, so a session stops discovering it mid-run.
@@ -29,7 +30,7 @@
 // is a cap only when the body says it is; every other 400 is `unknown`, which exits 2.
 //
 // Usage: node scripts/check-anthropic-quota.js [--json] [--timeout=<seconds>]
-// Reads ANTHROPIC_API_KEY from the environment (runner_secrets; never written to a file).
+// Reads SUPABASE_URL, SUPABASE_SERVICE_KEY and ANTHROPIC_API_KEY from the environment (runner_secrets; never written to a file).
 // Exit codes -- deliberately the same three-way contract as check-deploy-current.js:
 //   0  clear   -- a live inference call succeeded; live QA may run
 //   1  capped  -- the account is over a usage limit; live calls will fail regardless of the change
@@ -169,6 +170,45 @@ export async function probe({ apiKey, timeoutMs, fetchImpl = fetch }) {
   }
 }
 
+// v7.0.1146: one set of API limits for everyone. `row` is platform_budget_status()'s row; null means
+// open. Fails closed: a limit that cannot be read as a number is "unknown" (exit 2), never open.
+export function budgetRefusal(row) {
+  const num = v => (v === null || v === undefined || String(v).trim() === "" ? NaN : Number(v));
+  let hit = null;
+  for (const p of ["day", "week", "month"]) {
+    const spent = num(row && row[p + "_spent_usd"]), limit = num(row && row[p + "_limit_usd"]);
+    if (!Number.isFinite(spent) || !Number.isFinite(limit)) {
+      return { verdict: "unknown", exitCode: 2, reason: `the platform's ${p} API limit could not be read; make no paid call`, resetsAt: null };
+    }
+    if (spent >= limit) {
+      hit = { verdict: "capped", exitCode: 1, resetsAt: row[p + "_reopens_at"] || null,
+        reason: `the platform's ${p} API limit is reached ($${spent.toFixed(2)} of $${limit.toFixed(2)}); make no paid call` };
+    }
+  }
+  return hit;
+}
+
+export async function readBudget({ url, key, timeoutMs, fetchImpl = fetch }) {
+  if (!url || !key) return null;
+  try {
+    const res = await fetchImpl(url.replace(/\/+$/, "") + "/rest/v1/rpc/platform_budget_status", {
+      method: "POST", body: "{}", signal: AbortSignal.timeout(timeoutMs),
+      headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" },
+    });
+    if (!res.ok) return null;
+    const rows = await res.json();
+    return Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
+  } catch {
+    return null;
+  }
+}
+
+// The pre-flight: the limits first, and the billable probe only when they are open.
+export async function preflight({ url, key, apiKey, timeoutMs, fetchImpl = fetch }) {
+  const refusal = budgetRefusal(await readBudget({ url, key, timeoutMs, fetchImpl }));
+  return refusal || probe({ apiKey, timeoutMs, fetchImpl });
+}
+
 async function main() {
   const json = process.argv.includes("--json");
   const timeoutMs = Number(arg("timeout", "20")) * 1000;
@@ -198,7 +238,7 @@ async function main() {
   }
 
   try {
-    emit(await probe({ apiKey, timeoutMs }));
+    emit(await preflight({ url: process.env.SUPABASE_URL, key: process.env.SUPABASE_SERVICE_KEY, apiKey, timeoutMs }));
   } catch (err) {
     // A transport failure is not a cap either. Named, exit 2.
     emit({

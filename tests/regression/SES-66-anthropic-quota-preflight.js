@@ -29,7 +29,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { selfRun } from "./_lib/self-run.js";
-import { classify, parseResetsAt, errorMessageOf, probe } from "../../scripts/check-anthropic-quota.js";
+import { classify, parseResetsAt, errorMessageOf, probe, preflight, budgetRefusal } from "../../scripts/check-anthropic-quota.js";
 import { MODELS } from "../../shared/models.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -203,6 +203,37 @@ export default async function run() {
   assert.strictEqual(body.max_tokens, 1, "the probe must stay one token");
   assert.strictEqual(body.model, MODELS.HAIKU, "the probe must use the canonical Haiku id");
   assert.strictEqual(sent.init.headers["x-api-key"], "test-key");
+
+  // arm 10 (v7.0.1146): the platform API limits are asked first. Spent or unreadable never reaches the API.
+  const open = { day_spent_usd: 1, week_spent_usd: 1, month_spent_usd: "1", day_limit_usd: 10, week_limit_usd: 25, month_limit_usd: 35,
+    day_reopens_at: "D", week_reopens_at: "W", month_reopens_at: "M" };
+  const drive = async (row, over = {}) => {
+    const seen = [];
+    const fetchImpl = async url => {
+      seen.push(url);
+      if (url.includes("platform_budget_status")) {
+        if (row === "throw") throw new Error("down");
+        return { ok: row !== "500", status: 200, json: async () => (row === "empty" ? [] : [row]) };
+      }
+      return { status: 200, json: async () => ({}) };
+    };
+    const r = await preflight({ url: "https://x/", key: "k", apiKey: "a", timeoutMs: 5000, fetchImpl, ...over });
+    return { ...r, paid: seen.filter(u => u.includes("anthropic")).length };
+  };
+  const ok = await drive(open);
+  assert.deepStrictEqual([ok.exitCode, ok.paid], [0, 1], "under every limit the probe runs");
+  for (const [p, limit, at] of [["day", 10, "D"], ["week", 25, "W"], ["month", 35, "M"]]) {
+    const r = await drive({ ...open, [p + "_spent_usd"]: limit });
+    assert.deepStrictEqual([r.exitCode, r.verdict, r.paid, r.resetsAt], [1, "capped", 0, at], p + " at its limit must refuse unpaid");
+    assert.strictEqual(budgetRefusal({ ...open, [p + "_spent_usd"]: limit - 0.01 }), null, p + " a cent under its limit is open");
+    assert.strictEqual(budgetRefusal({ ...open, [p + "_limit_usd"]: null }).exitCode, 2, p + ": a null limit is unreadable, never open or zero");
+  }
+  for (const bad of ["throw", "500", "empty"]) {
+    const r = await drive(bad);
+    assert.deepStrictEqual([r.exitCode, r.paid], [2, 0], bad + ": an unreadable limit must refuse unpaid");
+  }
+  const noCreds = await drive(open, { key: undefined });
+  assert.deepStrictEqual([noCreds.exitCode, noCreds.paid], [2, 0], "no credentials must refuse unpaid");
 }
 
 selfRun(import.meta.url, run);

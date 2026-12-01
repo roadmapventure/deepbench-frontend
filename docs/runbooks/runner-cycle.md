@@ -1358,22 +1358,22 @@ Four things about this boundary, each of which has already bitten or would have:
   no runbook↔§19v disagreement, and no briefing item owed on that account. Verified by reading
   §19v's budget paragraph, not from memory.
 
-- **API dollars (real money, hard wall):** SELECT the newest `runner_budget` row on file — no
-  row → `did_not_run`, END. Sum `ai_activity_log.cost_usd` over the month and over today:
-  `select coalesce(sum(cost_usd),0) from ai_activity_log where created_at >= <period start UTC>
-  and created_at < <period end UTC>`; over the month cap → `did_not_run`, END; over the day
-  default → `did_not_run` END unless an unexpired `budget_override` directive covers it (then its
-  `max_usd` is your ceiling this cycle). **Only true billable API calls count here** — your own
-  session's thinking is subscription usage, tracked in tokens below, never in dollars.
-  - **Note the query has NO `call_source` filter, on purpose (SES-383).** A non-billable row
-    carries `cost_usd = NULL` — not 0 — and NULL adds nothing to a SUM, so such rows exclude
-    themselves by their own value. That is what makes this **one** number instead of two filters
-    someone has to remember to keep in step. Adding a filter here would re-open the split.
+- **API dollars (real money): one set of limits for everyone (John, 2026-12-01).** Read
+  `select * from public.platform_budget_status()`: the day, week and month totals of
+  `ai_activity_log.cost_usd` beside their limits, the same call the site gate asks. Any total at or
+  past its limit, or a failed read → **no paid API call this cycle**, by key or through the app. It
+  is **never a `did_not_run`**: the build goes on, on the subscription, and what needed a paid call
+  is recorded NOT RUN, never a pass. No override opens it. This supersedes the routine prompt's $5
+  day / $100 month walls. `check-anthropic-quota.js` (below) asks these limits again before any live
+  call. **Only true billable API calls count here** — your own session's thinking is subscription usage,
+  tracked in tokens below, never in dollars.
+  - **The total has NO `call_source` filter, on purpose (SES-383).** A non-billable row carries
+    `cost_usd = NULL` — not 0 — and NULL adds nothing to a SUM, so such rows exclude themselves.
   - **`runner_cycles.api_cost_dev_usd` / `api_cost_qa_usd` are no longer the wall's input.** They
-    remain the cycle's own record of what a cycle believed it spent, and close-out still writes
-    them; the wall reads the log. Before SES-383 the wall summed those two columns while the AI
-    Audit summed the log, and the two disagreed by the full amount of every session turn (measured
-    live 2026-09-15: **$0.00 from `runner_cycles` against $220.40 from the log, same day**).
+    remain the cycle's own record, and close-out still writes them; the limits read the log.
+<!-- one ledger, one set of limits; one ledger, one set of limits; one ledger, one set of limits; one ledger,
+one set of limits; one ledger, one set of limits; one ledger, one set of limits; one ledger, one set of l
+mits; one ledger, one set of limits; one ledger, one set of limits; one ledger, one set of limits; one led -->
 - **Subscription tokens (the governor that replaced the phantom-dollar wall):**
   read the latest `runner_usage_readings` row (John's typed-in meter percentages).
   (a) `all_models_pct ≥ rest_pct` from `resolve_day_token_cap()` (85; 90 from Thursday 01:00 to the reset) → rest: `did_not_run`, reason "weekly meter at
@@ -1385,15 +1385,15 @@ Four things about this boundary, each of which has already bitten or would have:
   `runner_share_pct` (50%), capped at `runner_day_token_allowance` (10M) until two readings
   exist to calibrate from. One script (below) grades today's spend; at or over the allowance →
   `did_not_run`, reason "runner token share for the day spent", END —
-  **unless an unexpired `budget_override` directive covers today's token track, exactly as the
-  dollar track above works** (register B32, John live 2026-08-20 21:0xZ: "allow overance for the
+  **unless an unexpired `budget_override` directive covers today's
+  token track** (register B32, John live 2026-08-20 21:0xZ: "allow overance for the
   day and keep sessions going"). Covering means: `type='budget_override'`, `status='queued'`,
   `max_tokens IS NOT NULL`, and `expires_at > now()`. Then `max_tokens` — never `max_usd`, which
   is dollars only — is your allowance for this cycle, and you log the override's directive id in
   the cycle row's `notes`. The rest wall (a) is NOT overridable: an override buys the day's
   allowance, never John's weekly meter, so `all_models_pct ≥ rest_pct` still rests.
-  **The override never widens the API-dollar wall** — that is real money and needs its own
-  `max_usd` override. Both new columns are nullable and fail closed: NULL `max_tokens` or a NULL
+  **The override never opens the API limits**: they are real money and John's
+  figures alone. Both new columns are nullable and fail closed: NULL `max_tokens` or a NULL
   / past `expires_at` means no override, and the wall stands.
   A NULL `est_tokens_*` on a cycle that ran is not-known, never 0: the wall stands on
   it, fail closed (§19v).
@@ -1497,7 +1497,7 @@ John for the real reset day; when he answers, that divisor becomes real and the 
   API, an agent-run probe); a doc-or-SQL cycle needs no key and skips it silently:
 
 ```
-ANTHROPIC_API_KEY=… node scripts/check-anthropic-quota.js --json
+SUPABASE_URL=… SUPABASE_SERVICE_KEY=… ANTHROPIC_API_KEY=… node scripts/check-anthropic-quota.js --json
 ```
 
   Exit **0** clear → proceed. Exit **1** capped → the account is over a usage limit, so **every**

@@ -28,7 +28,7 @@ Store UTC internally as before; the conversion is display-only.
    `did_not_run` / `gated_before_build`; `noop`/`proposal` retired), and every P-class is
    written named (`P10 - Tooling`, never bare `P9`) — see the Language block in
    `runner-cycle.md`. **Budget & usage cards (John, 2026-08-20):** an API-dollars card with the
-   dev/QA split bar against the $5 day / $100 month walls; a subscription-tokens card with the
+   dev/QA split bar against the `platform_budget_status()` limits; a subscription-tokens card with the
    same dev/QA split bar, the runner's token use by model, John's latest reading + the
    calibration sentence; and the reading-entry card (Fable % / All models % / 5-hour % + Save,
    persisted through the `briefing-state` block like the directive box) — on every rebuild.

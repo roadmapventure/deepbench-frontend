@@ -2813,8 +2813,8 @@ tickets are legitimate only for pre-existing bugs found in code the feature didn
 **Two tracks (John, 2026-08-20, `design-runner-gov-0820` — supersedes the single dollar
 bucket, and with it the earlier "unspent days roll forward" line):**
 
-- **API dollars — real money, hard walls.** One ledger row (HAR-40's fail-closed pattern):
-  **$100/month, $5/day**, both checked before every cycle — no row, no run. Counts **only true
+- **API dollars — real money, one set of limits (John, 2026-12-01).** The runner obeys the platform
+  budget (§19t, `platform_budget_status()`): spent or unreadable, it makes no paid call and the build goes on. Counts **only true
   billable API calls**, split `dev` vs `QA` so John sees where the money goes. A cycle's own
   thinking is never charged here — the retired practice of estimating session tokens at API
   prices produced phantom dollars that blocked development over money never spent (2026-08-20:
