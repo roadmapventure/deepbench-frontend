@@ -97,6 +97,11 @@ INSERT INTO public.market_segments (code, name, description, rules, sort) VALUES
  ('C', 'Unlikely', 'Agencies spending under $1M, and special districts (water, fire, cemetery, drainage, housing and the like).', '{"or":["spend_total_k < 1000","unit_type = special district"]}', 3),
  ('U', 'No spend data', 'Agencies the Census finance file does not cover; placed by population or enrollment once reviewed.', '{"spend_total_k":null}', 4);
 
+-- Second migration, agt816_segment_crawl_switch (2026-11-26, john-ruling 1578efb6): C and U are not crawled until John reopens them.
+ALTER TABLE public.market_segments ADD COLUMN crawl_enabled boolean NOT NULL DEFAULT false, ADD COLUMN crawl_note text;
+UPDATE public.market_segments SET crawl_enabled = (code IN ('A','B')),
+  crawl_note = CASE WHEN code IN ('C','U') THEN 'Not crawled at all until John reopens it (john-ruling 1578efb6, 2026-11-26)' ELSE 'Crawled' END;
+
 DO $$
 DECLARE n int; t text;
 BEGIN
