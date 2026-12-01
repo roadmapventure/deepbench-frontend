@@ -733,7 +733,7 @@ async function theLiveGateObeysItsOwnLadder() {
     "runner_usage_readings");
   const month = chicagoMonth();
   const budget = asArray(
-    await pg(url, key, `runner_budget?select=month,weekly_rest_pct,final_day_rest_pct&month=eq.${month}`), "runner_budget");
+    await pg(url, key, `runner_budget?select=month,weekly_rest_pct,final_day_rest_pct&month=lte.${month}&order=month.desc&limit=1`), "runner_budget"); // v7.0.1145: newest row in force
   const queue = asArray(
     await pg(url, key, "rpc/prime_directive_queue", { method: "POST", body: "{}" }),
     "rpc/prime_directive_queue");

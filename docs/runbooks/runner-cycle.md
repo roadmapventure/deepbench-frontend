@@ -157,7 +157,7 @@ for repeatedly.**
    `detail.judgment_reason` (`fable_rest` \| `fable_pace` \| `lane`) says what it cost — graded
    against the newest SAME-WEEK reading carrying a Fable number, `SES-398`, since a self-read's
    `fable_pct` is NULL whenever its call carried no Fable window) — is at or above
-   <!-- FEATURE: SES-395 --> `runner_budget.weekly_rest_pct` for the current
+   <!-- FEATURE: SES-395 --> `runner_budget.weekly_rest_pct`, newest row to this
    **`America/Chicago`** month (`B35` (2), rest superseded by `M6-07`; John's clock, never UTC).
    From Thursday 01:00 to the Friday 01:00 reset the stop is `final_day_rest_pct` (`SES-414`,
    `OD-28`); `detail.wall_stop` and `detail.wall_pct` report it. This ladder's position and pick
@@ -168,7 +168,7 @@ for repeatedly.**
    wall (3) wins when both hold. `detail.orchestrator_model` / `orchestrator_reason`
    (`public.orchestrator_model()`) are reported, never a substitute for this stop (`SES-410`, John
    2026-09-16: *"i never said remove the stop"*).
-5. `no_budget_row` — no `runner_budget` row exists for that month. **This is the 2026-09-01 outage
+5. `no_budget_row` — no `runner_budget` row up to that month. **This is the 2026-09-01 outage
    that stopped the runner and then sat unread in a card, and it now has a name instead of a silent
    pass.** (3) and (4) preceding (5) is deliberate and NULL-safe: with the row absent (3)'s comparison
    is NULL, and with no reading (4)'s is too, so the ladder falls through to (5).
@@ -1358,7 +1358,7 @@ Four things about this boundary, each of which has already bitten or would have:
   no runbook↔§19v disagreement, and no briefing item owed on that account. Verified by reading
   §19v's budget paragraph, not from memory.
 
-- **API dollars (real money, hard wall):** SELECT `runner_budget` for the current month — no
+- **API dollars (real money, hard wall):** SELECT the newest `runner_budget` row on file — no
   row → `did_not_run`, END. Sum `ai_activity_log.cost_usd` over the month and over today:
   `select coalesce(sum(cost_usd),0) from ai_activity_log where created_at >= <period start UTC>
   and created_at < <period end UTC>`; over the month cap → `did_not_run`, END; over the day
