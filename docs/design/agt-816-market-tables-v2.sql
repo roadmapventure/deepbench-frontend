@@ -115,3 +115,10 @@ REVOKE ALL ON FUNCTION public.market_refresh() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.market_refresh() TO service_role;
 
 -- 3. Corrections were loaded through a private staging table (agt-816-market-load-v2.py), applied, and the table dropped.
+
+-- 4. agt816_incumbent_next_date (2026-12-01) -------------------------------------------------------------------------------------
+ALTER TABLE public.market_agencies
+ ADD COLUMN incumbent_vendor text, ADD COLUMN incumbent_status text NOT NULL DEFAULT 'not-yet' CHECK (incumbent_status IN ('found','none-found','not-yet','site-refused')),
+ ADD COLUMN next_decision_date date, ADD COLUMN next_decision_note text,
+ ADD COLUMN field_status jsonb NOT NULL DEFAULT '{}', ADD COLUMN opportunity_evidence jsonb NOT NULL DEFAULT '{}';
+COMMENT ON COLUMN public.market_agencies.field_status IS 'per researched field: found, not-found, site-refused, not-looked';
