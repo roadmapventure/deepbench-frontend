@@ -122,3 +122,10 @@ ALTER TABLE public.market_agencies
  ADD COLUMN next_decision_date date, ADD COLUMN next_decision_note text,
  ADD COLUMN field_status jsonb NOT NULL DEFAULT '{}', ADD COLUMN opportunity_evidence jsonb NOT NULL DEFAULT '{}';
 COMMENT ON COLUMN public.market_agencies.field_status IS 'per researched field: found, not-found, site-refused, not-looked';
+
+-- 5. agt816_executive_ask (2026-12-01, john-ruling 277f40f3) ----------------------------------------------------------------------
+ALTER TABLE public.market_agencies
+ ADD COLUMN executive_ask_by text[] NOT NULL DEFAULT '{}' CHECK (executive_ask_by <@ ARRAY['auditor','grand jury','governing board','mayor','chief executive','finance','procurement head','department','state','citizen committee']::text[]),
+ ADD COLUMN executive_ask text, ADD COLUMN executive_ask_date date, ADD COLUMN executive_ask_url text,
+ ADD COLUMN executive_ask_status text NOT NULL DEFAULT 'not-looked' CHECK (executive_ask_status IN ('confirmed','unconfirmed','none-found','site-refused','not-looked'));
+COMMENT ON COLUMN public.market_agencies.executive_ask_by IS 'office asking for better purchasing data, analysis or oversight; offices only, never personal names. governing board = council, commission, supervisors. A software purchase alone is not an ask.';
