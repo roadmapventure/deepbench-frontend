@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1147 | scripts/block-triage.js | AGT-845 -- a finding names its run and cause.
 // DeepBench v7.0.1142 | scripts/block-triage.js | AGT-497 -- a blocked delivery's red is re-run.
 //
 // FEATURE: AGT-497 -- THE BLOCK LOOP NAMES A TEST AND STOPS THERE, SO NO ROOT CAUSE IS EVER RECORDED.
@@ -14,7 +15,11 @@
 // at its parent was ALREADY red before the build it blocked: `standing`, and the build was graded
 // for somebody else's breakage. Red at the sha and green (or absent) at its parent is the build's
 // own diff: `own-diff`, a real block. Green at the sha when run alone is `green-alone` -- the red
-// lived in the suite run, not in the test, and the next thing to look at is the harness. A sha this
+// lived in the suite run, not in the test -- and AGT-845 asks the next question of that answer
+// rather than handing the harness back as the whole cause: the same file is re-run with its
+// credentials stripped, and when that run adds `[NOT RUN]` parts the live database at grading time
+// is named as what made the suite run red. When it adds none, the finding says `unexplained` and
+// states that a suite leak is not excluded -- never "the harness", which nothing measured. A sha this
 // clone lacks is asked of origin once, with its parent; `ship-not-run` is what is left when origin
 // lacks it too, and it is reported as such, never as a pass (pattern:77 -- name the gap, never
 // silently pass it).
@@ -68,8 +73,11 @@ const WHOLE_NAME = /^[\w.-]+\.m?js$/;
 // past -- 10 of the 15 blocks counted `unnamed` on 2026-11-30 named their red only in that shape.
 const LISTS = [[MUST, ABSENT], ["THIS DELIVERY CHANGED (", ")"]];
 // A block that names no test still usually STATES why it was blocked: these are the three gates the
-// record holds, matched on the verdict's own wording. A gate is read off the verdict and never
-// re-run (D2), so its finding is always `finding only` -- there is no matrix to read a cause from.
+// record holds, matched on the verdict's own wording. A gate is read off the verdict and its test is
+// never re-run (D2), so its finding is always `finding only` -- there is no matrix to read a cause
+// from. `hygiene-red` is the one gate whose own tripwire is re-read at HEAD (AGT-845): that costs no
+// test run at all, and it is the difference between a red that still stands and one already cleared.
+// Every gate finding also names the verdict row it was read from, and quotes what that row said.
 export const GATES = [["kickoff-no-lanes", "kickoff has no lane declaration"],
   ["suite-named-none", "named NO failing test"], ["hygiene-red", "hygiene tripwire=red"]];
 export const GATE_FACT = "a blocked delivery's verdict states this gate; no root cause is recorded";
@@ -77,10 +85,54 @@ export function gateNames(reasoning) {
   const text = String(reasoning ?? "");
   return GATES.filter(([, s]) => text.includes(s)).map(([g]) => g);
 }
-export function gateFinding({ gate, tickets }) {
+export function gateFinding({ gate, tickets, head, run }) {
   return { check_slug: "block-triage", kind: "other", confidence: "medium", governing_fact: GATE_FACT,
-    locations: [{ location: `runner_verdicts:${gate}`, text: `${gate}; read off the verdict, not re-run; blocks ${tickets.join(", ")}` }],
+    locations: [{ location: `runner_verdicts:${gate}`, text: `${gate}; cause: ${gateCause(gate, head)}; ${run}; blocks ${tickets.join(", ")}` }],
     proposed_resolution: "finding only" };
+}
+
+// --- naming the run, and the cause behind a cause (AGT-845) --------------------------------------
+//
+// A finding used to say WHICH test or gate blocked a delivery and stop there: nothing in it named
+// the verdict row the claim was read from, and `green-alone` / `hygiene-red` named a mechanism
+// without saying what made it fire. These four read that out of what is already measured -- no model
+// call (pattern:9), no extra test run beyond the one `liveParts` costs.
+
+// The verdict row a finding's claim was read from, quoted. The LATEST matching block, because that
+// is the row `causes()` credited the cause to; `unknown` / `undated` when the row carries neither.
+export function runOf(verdicts, tickets, name = "", marker = name) {
+  const v = verdicts.filter(r => r.verdict === "block" && tickets.includes(String(r.backlog_id)) && String(r.reasoning).includes(name))
+    .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).pop();
+  const text = String(v?.reasoning ?? ""), at = text.indexOf(marker);
+  const s = at < 0 ? "" : text.slice(at + marker.length).split(/\n| \| |\[FAIL\] /)[0].trim().slice(0, 160);
+  return `read from runner_verdicts:${v?.id ?? "unknown"} (${v?.created_at ?? "undated"}); it said: ${s ? `"${s}"` : "nothing more"}`;
+}
+
+// How many of a test's `[NOT RUN]` parts are owed to the live database: the same file run with the
+// credentials stripped, minus the run with them. A part that says `[NOT RUN]` either way is counted
+// by neither -- which is what separates "the grading tree had no credentials" from "this test skips".
+export function liveParts(tree, test, env = process.env) {
+  const { SUPABASE_URL, SUPABASE_SERVICE_KEY, ...bare } = env;
+  const count = e => (spawnSync(process.execPath, [path.join(tree, TEST_DIR, test)], { cwd: tree, env: e, encoding: "utf8", timeout: 300000 })
+    .stdout?.match(/\[NOT RUN\]/g) ?? []).length;
+  return Math.max(0, count(bare) - count(env));
+}
+
+// The cause behind `green-alone`: a test green alone but red in the suite either read the live
+// database at grading time or it did not, and when it did not, a suite leak is NOT excluded and the
+// finding says so rather than implying a harness bug (pattern:77 -- name the gap, never pass it).
+export function attribute(m = {}) {
+  const c = causeFor(m);
+  if (c !== "green-alone") return c === "ship-not-run" ? "unexplained: the graded tree was not run" : c;
+  return m.live > 0 ? `the live database at grading time: ${m.live} part(s) read it`
+    : "unexplained: green alone, no live read; a suite leak is not excluded";
+}
+
+// The cause behind a gate. Only `hygiene-red` has one worth re-reading -- the tripwire is cheap and
+// deterministic, so a gate finding states whether its red STILL stands at HEAD or has cleared.
+export function gateCause(gate, head) {
+  if (gate !== "hygiene-red") return gate === "unexplained" ? "unexplained: no gate stated, no test named" : gate;
+  return { green: "cleared: green at HEAD", red: "standing: red at HEAD" }[head] ?? "unexplained: the tripwire was not re-run";
 }
 
 // The one sentence every block-triage finding is filed against, so a second run on the same test is
@@ -237,10 +289,10 @@ export function causeFor({ head, ship, base } = {}) {
   return "ship-not-run";
 }
 
-export function triageFinding({ test, tickets, matrix: m }) {
+export function triageFinding({ test, tickets, matrix: m, run }) {
   const fix = tickets.length >= 2 && ["red", "varies"].includes(m.head);
   return { check_slug: "block-triage", kind: "other", confidence: "medium", governing_fact: FACT,
-    locations: [{ location: `tests/regression/${test}`, text: `${causeFor(m)}; alone x3: head ${m.head}, ship ${m.ship}, base ${m.base}; blocks ${tickets.join(", ")}` }],
+    locations: [{ location: `tests/regression/${test}`, text: `${causeFor(m)}; alone x3: head ${m.head}, ship ${m.ship}, base ${m.base}; cause: ${attribute(m)}; ${run}; blocks ${tickets.join(", ")}` }],
     proposed_resolution: fix ? "fix now: one child ticket" : "finding only" };
 }
 
@@ -249,8 +301,8 @@ export function triageFinding({ test, tickets, matrix: m }) {
 // ONE, not all 54, and that is a spend control rather than a simplification: each cause costs six
 // test runs and two worktrees, and the ledger's fingerprint is what makes the next cycle pick up the
 // next one instead of re-measuring this one. `todo` says how many are left, every run.
-export async function triageNext({ get, post, cycleId, repro }) {
-  const verdicts = await readAll(get, "runner_verdicts?select=backlog_id,created_at,verdict,graded_sha,reasoning");
+export async function triageNext({ get, post, cycleId, repro, regate = () => "not-run" }) {
+  const verdicts = await readAll(get, "runner_verdicts?select=id,backlog_id,created_at,verdict,graded_sha,reasoning");
   const items = await readAll(get, "backlog_items?select=backlog_id&status=eq.delivered");
   const ledger = await readAll(get, "audit_findings?select=fingerprint&check_slug=eq.block-triage");
 
@@ -266,9 +318,10 @@ export async function triageNext({ get, post, cycleId, repro }) {
   const summary = { blocked: found.blocked, named: found.causes.length, unnamed: found.unnamed, todo: todo.length };
   if (!todo.length) return { code: 3, summary, finding: null };
 
-  const finding = todo[0].gate
-    ? gateFinding(todo[0])
-    : triageFinding({ ...todo[0], matrix: await repro(todo[0]) });
+  const t = todo[0];
+  const finding = t.gate
+    ? gateFinding({ ...t, head: t.gate === "hygiene-red" ? await regate() : null, run: runOf(verdicts, t.tickets, Object.fromEntries(GATES)[t.gate]) })
+    : triageFinding({ ...t, matrix: await repro(t), run: runOf(verdicts, t.tickets, t.test, `[FAIL] ${t.test} -- `) });
   await ingestFindings({
     findings: [finding], foundBy: `auditor:block-triage:${cycleId}`, findingType: "defect",
     cycleId, apply: true, get, post,
@@ -298,7 +351,11 @@ export async function main(argv, env = process.env) {
   try {
     const r = await triageNext({
       get, post, cycleId: String(cycleId),
-      repro: cause => reproduce({ repo: ROOT, test: cause.test, sha: cause.sha, scratch }),
+      repro: cause => {
+        const m = reproduce({ repo: ROOT, test: cause.test, sha: cause.sha, scratch });
+        return causeFor(m) === "green-alone" ? { ...m, live: liveParts(ROOT, cause.test) } : m;
+      },
+      regate: () => ({ 0: "green", 1: "red" })[spawnSync(process.execPath, ["scripts/check-session-docs.js", "--gate"], { cwd: ROOT }).status] ?? "not-run",
     });
     console.log(JSON.stringify({ summary: r.summary, finding: r.finding }, null, 2));
     return r.code;

@@ -1,8 +1,8 @@
-// DeepBench v7.0.1142 | tests/regression/agt-497-triage.test.mjs | AGT-497
+// DeepBench v7.0.1147 | tests/regression/agt-497-triage.test.mjs | AGT-497
 // FEATURE: AGT-497 -- A BLOCKED DELIVERY'S RED IS RE-RUN. Kickoff:
 // docs/kickoffs/v7.0.1136-AGT-497-block-triage-reproduce.md §5 tasks 1-3 and §6.
 //
-// SIX ARMS, ALL OFFLINE -- no credentials, no network, no write to working data (pattern:76):
+// SEVEN ARMS, ALL OFFLINE -- no credentials, no network, no write to working data (pattern:76):
 //   C1 PURE -- redNames() reads both of the suite's own red-naming shapes and NOTHING else; causes()
 //      takes ONE verdict per ticket (its latest), so a ticket blocked and later approved is not a
 //      live block. CONTROL: counting every `block` row instead of the latest answers 4, not 3.
@@ -25,6 +25,13 @@
 //      ship and its parent -- before the scratch worktrees. DISCRIMINATOR (§6.1): pre-build the arm
 //      fails on import (`holds`); a build that does not fetch, or fetches at depth 1, leaves the
 //      ship and base `unreachable` instead of red and green.
+//   C7 A FINDING NAMES ITS RUN AND CAUSE (v7.0.1147, AGT-845) -- a gate finding states whether its
+//      tripwire still stands at HEAD, a `green-alone` finding is attributed to the live database by
+//      counting the test's credential-stripped `[NOT RUN]` parts, and BOTH quote the verdict row
+//      they were read from. DISCRIMINATOR (§6.1): pre-build the arm fails on import (`liveParts`),
+//      and a build that keeps `read off the verdict`, omits the run, or counts every `[NOT RUN]` as
+//      a live read fails it. CONTROL: `s.mjs` says `[NOT RUN]` with or without credentials and
+//      scores 0, so the count measures the live read and not the test's own skipping.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -34,7 +41,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { selfRun } from "./_lib/self-run.js";
 import { fingerprint } from "../../scripts/audit-ledger.js";
-import { causeFor, causes, gateFinding, gateNames, holds, redNames, reproduce, triageFinding, triageNext } from "../../scripts/block-triage.js";
+import { causeFor, causes, gateFinding, gateNames, holds, liveParts, redNames, reproduce, triageFinding, triageNext } from "../../scripts/block-triage.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const RUNREVIEW = path.join(ROOT, "scripts", "audit-run-review.js");
@@ -189,7 +196,7 @@ async function run() {
     assert.strictEqual(row.check_slug, "block-triage");
     assert.strictEqual(row.locations[0].location, "tests/regression/a.mjs", "the most-blocking test goes first");
     assert.strictEqual(row.locations[0].text,
-      "own-diff; alone x3: head red, ship red, base green; blocks T-1, T-2",
+      "own-diff; alone x3: head red, ship red, base green; cause: own-diff; read from runner_verdicts:unknown (2); it said: \"z\"; blocks T-1, T-2",
       "the finding carries the cause AND the matrix it was read from");
     assert.strictEqual(row.proposed_resolution, "fix now: one child ticket",
       "two deliveries blocked and still red at HEAD earns a child ticket");
@@ -253,7 +260,7 @@ async function run() {
     assert.strictEqual(row.locations[0].location, "runner_verdicts:hygiene-red",
       "gates go first in the one queue (D1), most tickets first");
     assert.strictEqual(row.locations[0].text,
-      "hygiene-red; read off the verdict, not re-run; blocks T-5");
+      "hygiene-red; cause: unexplained: the tripwire was not re-run; read from runner_verdicts:unknown (4); it said: \"[exit 1]\"; blocks T-5");
     assert.strictEqual(row.proposed_resolution, "finding only",
       "nothing was re-run, so a gate never recommends a child ticket");
 
@@ -263,7 +270,7 @@ async function run() {
     assert.strictEqual(next.summary.todo, 4, "the three gates are held, the four tests are left");
     assert.strictEqual(calls, 1, "and the test half of the queue does re-run, once");
     assert.strictEqual(next.finding.locations[0].text,
-      "own-diff; alone x3: head red, ship red, base green; blocks T-1, T-2, T-5",
+      "own-diff; alone x3: head red, ship red, base green; cause: own-diff; read from runner_verdicts:unknown (4); it said: \"q\"; blocks T-1, T-2, T-5",
       "a.mjs now blocks three deliveries -- T-5 named it beside its gate");
   });
 
@@ -284,12 +291,32 @@ async function run() {
     assert.strictEqual(git(far, ["worktree", "list"]).trim().split("\n").length, 1, "no worktree left");
   });
 
+  // --- C7: a finding names its run and its cause ------------------------------------------------
+  await arm("C7 run and cause named", async () => {
+    const W = "x\n[FAIL] live.js -- no green | hygiene tripwire=red [2 FLAG]";
+    const v8 = { delivered: ["T-8"], verdicts: [{ id: "v8", backlog_id: "T-8", verdict: "block", created_at: "8", reasoning: W }] };
+    const legs = { cycleId: CID, repro: () => ({ head: "green", ship: "green", base: "green", live: 1 }), regate: () => "green" };
+    const g = await triageNext({ ...stubs(v8), ...legs });
+    assert.strictEqual(g.finding.locations[0].text,
+      'hygiene-red; cause: cleared: green at HEAD; read from runner_verdicts:v8 (8); it said: "[2 FLAG]"; blocks T-8');
+    const ledger = [{ fingerprint: fingerprint(gateFinding({ gate: "hygiene-red", tickets: ["T-8"] })) }];
+    const t = await triageNext({ ...stubs({ ...v8, ledger }), ...legs });
+    assert.strictEqual(t.finding.locations[0].text,
+      'green-alone; alone x3: head green, ship green, base green; cause: the live database at grading time: 1 part(s) read it; read from runner_verdicts:v8 (8); it said: "no green"; blocks T-8');
+    const live = path.join(tmp, "live"), dir = path.join(live, "tests", "regression");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "r.mjs"), 'process.env.SUPABASE_URL || console.log("[NOT RUN]");');
+    fs.writeFileSync(path.join(dir, "s.mjs"), 'console.log("[NOT RUN]");');
+    const env = { ...process.env, SUPABASE_URL: "u" };
+    assert.deepStrictEqual(["r.mjs", "s.mjs"].map(f => liveParts(live, f, env)), [1, 0], "CONTROL: s.mjs");
+  });
+
   fs.rmSync(tmp, { recursive: true, force: true });
   if (failures.length) throw new Error(`${failures.length} arm(s) failed:\n  - ${failures.join("\n  - ")}`);
   console.log("[AGT-497] block triage: 3 red-naming shapes, latest verdict per ticket, 3 trees x 3 runs, "
     + "one cause filed per run with its before-image, next command on both prepare exits, "
     + "a block naming no test filed under its gate or as unexplained");
-  return ["names", "reproduce", "triage", "wired", "gates", "fetch"];
+  return ["names", "reproduce", "triage", "wired", "gates", "fetch", "cause"];
 }
 
 selfRun(import.meta.url, run);
