@@ -17,3 +17,8 @@ CREATE TABLE public.market_site_scans (
 DO $$ DECLARE t text; BEGIN FOREACH t IN ARRAY ARRAY['market_vendors','market_agency_vendors','market_site_scans'] LOOP
   EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY',t); EXECUTE format('REVOKE ALL ON public.%I FROM anon, authenticated',t);
   IF has_table_privilege('anon','public.'||t,'SELECT') THEN RAISE EXCEPTION '% open',t; END IF; END LOOP; END $$;
+
+-- migration market_trigger_types, 2026-12-01 (john-ruling 01f5aedf): two trigger types, a confidence and a date precision.
+ALTER TABLE public.market_agency_triggers DROP CONSTRAINT market_agency_triggers_trigger_type_check;
+ALTER TABLE public.market_agency_triggers ADD CONSTRAINT market_agency_triggers_trigger_type_check CHECK (trigger_type IN ('erp_rollout','eprocurement_rollout','new_procurement_lead','audit_finding','board_reporting_request','budget_pressure','transparency_mandate','spend_analysis','procurement_assessment'));
+ALTER TABLE public.market_agency_triggers ADD COLUMN confidence text NOT NULL DEFAULT 'unconfirmed' CHECK (confidence IN ('confirmed','unconfirmed','rejected')), ADD COLUMN date_precision text CHECK (date_precision IN ('day','month','year')), ADD CONSTRAINT market_agency_triggers_once UNIQUE (agency_id, trigger_type, url);
