@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1148 | scripts/block-triage.js | AGT-846 -- origin is asked first.
 // DeepBench v7.0.1147 | scripts/block-triage.js | AGT-845 -- a finding names its run and cause.
 // DeepBench v7.0.1142 | scripts/block-triage.js | AGT-497 -- a blocked delivery's red is re-run.
 //
@@ -55,6 +56,7 @@ import path from "path";
 import { spawnSync } from "child_process";
 import { fileURLToPath } from "url";
 import { fingerprint, ingestFindings } from "./audit-ledger.js";
+import { holds, reach } from "./commit-reach.js";
 import { arg, creds, restTransports } from "./audit-run-review.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -250,14 +252,10 @@ export function runLeg(tree, test, runs) {
 // `finally`, so a throw mid-run cannot leave a registered worktree behind for the next cycle.
 // Depth 2 is the ship and its parent -- the two trees the matrix reads, and nothing else: the clone
 // is never deepened (D1).
-export function holds(repo, rev) {
-  return spawnSync("git", ["-C", repo, "cat-file", "-e", `${rev}^{commit}`]).status === 0;
-}
+export { holds };
 export function reproduce({ repo, test, sha, scratch, runs = 3, remote = "origin" }) {
   const matrix = { head: runLeg(repo, test, runs) };
-  if (!holds(repo, `${sha}^`)) {
-    spawnSync("git", ["-C", repo, "fetch", "--quiet", "--depth=2", remote, `${sha}`], { encoding: "utf8", timeout: 120000 });
-  }
+  reach({ repo, need: [`${sha}^`], shas: [`${sha}`], depth: 2, remote });
   for (const [name, rev] of [["ship", `${sha}`], ["base", `${sha}^`]]) {
     const dir = path.join(scratch, name);
     const add = spawnSync("git", ["-C", repo, "worktree", "add", "--detach", dir, rev], { encoding: "utf8" });

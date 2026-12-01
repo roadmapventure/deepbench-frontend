@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1148 | scripts/regrade-current.js | AGT-846 -- origin is asked first.
 // DeepBench v7.0.978 | scripts/regrade-current.js | AGT-609 -- a blocked ship is re-graded under the
 // rules that are current NOW, not the ones it was blocked under.
 //
@@ -80,6 +81,7 @@ import { parseLog, ownCommitRange, cohortRow } from "./regrade-cohort.js";
 // syntax error. `{ out: say }` routes it to stderr, exactly as regrade-delivered.js does.
 import { withTestSlot } from "./test-slot.js";
 import { relatedTests } from "./related-tests.js";
+import { holds, reach, farLog } from "./commit-reach.js";
 import { mentionedFiles, renderOut } from "./pre-build-baseline.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -135,6 +137,40 @@ export function pickMode({ row, log, haveSha, changed }) {
   const deps = files.filter(f => f === "package.json" || f === "package-lock.json");
   if (deps.length) return { mode: "dev-head", reason: "deps-changed" };
   return { mode: "pair", base, ship, changed: files };
+}
+
+// WHEN THIS CLONE'S OWN LOG CANNOT ANSWER, ORIGIN IS ASKED (AGT-846).
+//
+// MEASURED, NOT REASONED ABOUT. The runner's clone is shallow -- 944 commits on 2026-12-01 -- and
+// `pickMode` above reads a delivery's own commits out of that log alone. 7 days of `runner_regrades`:
+// 139 rows, 131 ungradable, 111 of them `no-own-commit`. Of 68 stale tickets 52 read `no-own-commit`
+// here, while on origin's 4,571 subjects 41 of those 52 PAIR. The pair was never unavailable; the
+// question was asked of the wrong history.
+//
+// THE FOUR REASONS BELOW ARE THE ONES A DEEPER HISTORY CAN CHANGE, and no others: a subject that is
+// not in this log (`no-own-commit`), a base that falls off the shallow boundary (`no-base-commit`),
+// and the two shas a shallow clone simply lacks. `deps-changed`, `interleaved` and `no-version` are
+// refusals of FACT -- origin's log says the same thing about them -- so they are returned
+// untouched. `pair` is never re-asked: a near answer that already isolates is the answer.
+//
+// AGT-245'S RESOLVER STILL DECIDES. Nothing here re-derives a pair: the far log is handed to the
+// SAME `pickMode`, so an `interleaved` cohort stays refused under its own reason (D3 -- 11 reported,
+// not fixed) and the only thing that changed is which history the question was put to.
+//
+// ONLY A MISSING SHA IS FETCHED, at depth 1, and only when the far log says the pair is clean
+// (D2): `reach` asks for the two commits by name and the clone is never deepened. A far log that
+// could not be read is NOT a silent fall-through -- the reason carries origin's own error, so a
+// `dev-head` grade says whether origin was unreadable or genuinely held no pair (pattern:77).
+export const CLONE_REASONS = ["no-own-commit", "no-base-commit", "base-sha-missing", "ship-sha-missing"];
+export function pickWithReach({ row, log, haveSha, changed, far, fetch }) {
+  const near = pickMode({ row, log, haveSha, changed });
+  if (near.mode === "pair" || !CLONE_REASONS.includes(near.reason)) return near;
+  const f = far();
+  if (!Array.isArray(f?.log)) return { mode: "dev-head", reason: `${near.reason}; origin's history unread: ${f?.error ?? "no log"}` };
+  const g = ownCommitRange({ log: f.log, version: row.version, backlogId: row.backlog_id });
+  if (g.ship && g.base && !g.intruders.length) fetch([g.base, g.ship]);
+  const out = pickMode({ row, log: f.log, haveSha, changed });
+  return out.mode === "pair" ? { ...out, far: true } : out;
 }
 
 // THE OUTCOME MAPPING, and it is the ticket's own sentences rather than a rule invented here.
@@ -295,11 +331,11 @@ function measureBaseline({ repo, baseDir, names, sha, cycleId, outFile, say }) {
 
 // ONE ATTEMPT: pick the tree, grade it through gradeDelivery(), map the outcome. No write happens
 // here -- `record()` below does that, so a dry run and a real run reach the identical grade.
-async function attempt({ repo, scratch, row, log, head, cycleId, run, slot, say }) {
+async function attempt({ repo, scratch, row, log, head, cycleId, run, slot, say, far }) {
   const ticket = row.backlog_id;
-  const picked = pickMode({
-    row, log,
-    haveSha: sha => git(repo, ["cat-file", "-e", `${sha}^{commit}`]).status === 0,
+  const picked = pickWithReach({
+    row, log, far, fetch: need => reach({ repo, need }),
+    haveSha: sha => holds(repo, sha),
     changed: (base, ship) => {
       const d = git(repo, ["diff", "--name-only", base, ship]);
       if (d.status !== 0) throw new Error((d.stderr || `exit ${d.status}`).trim());
@@ -333,7 +369,7 @@ async function attempt({ repo, scratch, row, log, head, cycleId, run, slot, say 
       });
       return {
         ticket, mode: "pair",
-        modeReason: `this delivery's own commits isolate in history: base ${String(picked.base).slice(0, 8)} → ship ${String(picked.ship).slice(0, 8)}, ${picked.changed.length} files changed, dependencies untouched`,
+        modeReason: `this delivery's own commits isolate in history: base ${String(picked.base).slice(0, 8)} → ship ${String(picked.ship).slice(0, 8)}, ${picked.changed.length} files changed, dependencies untouched${picked.far ? "; pair fetched from origin" : ""}`,
         base: picked.base, ship: picked.ship, gradedSha: picked.ship, names, graded,
         baselineFile: measured.file,
       };
@@ -506,6 +542,10 @@ export async function main(argv, { env = process.env, out = null } = {}) {
   const logOut = git(repo, ["log", "--format=%H %P %s", "HEAD"]);
   if (logOut.status !== 0) return cannot("git-unreadable", `git log failed: ${(logOut.stderr || `exit ${logOut.status}`).trim()}`, { fingerprint: fp });
   const log = parseLog(logOut.stdout);
+  // ONE far log per invocation, read lazily: the three attempts share it, and a run whose every
+  // pick resolves near never pays for the scratch clone at all (D1).
+  let farMemo;
+  const far = () => (farMemo ??= (f => (f.error ? f : { log: parseLog(f.text) }))(farLog({ repo, scratch })));
   const headOut = git(repo, ["rev-parse", "HEAD"]);
   const head = headOut.status === 0 ? String(headOut.stdout || "").trim() : null;
   if (!head) return cannot("git-unreadable", "git rev-parse HEAD produced no sha.", { fingerprint: fp });
@@ -522,7 +562,7 @@ export async function main(argv, { env = process.env, out = null } = {}) {
     say(`regrade-current: ${row.backlog_id} (${row.version || "no version"}) -- prior ${row.verdict_id}`);
     let a;
     try {
-      a = await attempt({ repo, scratch, row, log, head, cycleId, run, slot, say });
+      a = await attempt({ repo, scratch, row, log, head, cycleId, run, slot, say, far });
     } catch (e) {
       a = { ticket: row.backlog_id, mode: "dev-head", modeReason: "the attempt threw", error: e && e.message ? e.message : String(e) };
     }
