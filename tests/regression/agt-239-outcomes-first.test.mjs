@@ -1,8 +1,9 @@
+// DeepBench v7.0.1151 | tests/regression/agt-239-outcomes-first.test.mjs | AGT-612 -- arm D reads the denial from the grant with the service key, so it runs on every credentialed run; the public-key probe still runs where that key exists.
 // DeepBench v7.0.661 | tests/regression/agt-239-outcomes-first.test.mjs | AGT-239
 // FEATURE: AGT-239 -- THE AUDITOR CHECKS OUTCOMES FIRST. Kickoff:
 // docs/kickoffs/v7.0.661-AGT-239-outcomes-first.md §5 task 6 and §6.
 //
-// FOUR ARMS; A and B run offline, C and D need credentials and are declared notRun without them:
+// FIVE ARMS; A, B and E run offline, C and D need credentials and are declared notRun without them:
 //   A  PURE -- buildTaskContext() under the default `outcomes` scope drops `paperwork` and orders
 //      [paperwork, other, blocked, service] as service, blocked, other (rank 0, 1, 2; stable within a
 //      rank); `--weekly` keeps all four; every row carries family and rank; the context carries its
@@ -16,8 +17,14 @@
 //      as weekly). toRow() passes family through, null when absent.
 //   C  LIVE (service key, read-only) -- rpc/audit_flow_checks answers an array of >= 1 element, each
 //      with the eight keys, a family of blocked or flow, and a check_slug from the four.
-//   D  LIVE (anon key) -- rpc/audit_flow_checks is DENIED to the public key (42501), while the same
-//      call with the service key succeeded in C: the pair proves the gate, not a broken function.
+//   D  LIVE -- audit_flow_checks() is DENIED to the browser keys, by two instruments (AGT-612):
+//      THE GRANT (service key, so wherever C runs): rpc/function_role_grants reads anon false,
+//      authenticated false, service_role true on every overload -- _lib/grant-probe.js;
+//      THE PUBLIC KEY over HTTP (42501), only where VITE_SUPABASE_ANON_KEY exists.
+//      Either way the same call with the service key succeeded in C: the pair proves the gate,
+//      not a broken function.
+//   E  PURE -- grantProblems() reads an open role, a missing function, a closed service role and
+//      a null as problems, so D cannot pass on rows that do not prove the gate.
 //
 // NO WRITES ANYWHERE IN THIS FILE: B's posts land in stubs and a temp dir; C and D are one rpc read
 // each (audit_flow_checks() is STABLE).
@@ -30,6 +37,7 @@ import http from "node:http";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { selfRun, notRun } from "./_lib/self-run.js";
+import { grantProblems, readGrants } from "./_lib/grant-probe.js";
 import { buildTaskContext, rankOf } from "../../scripts/audit-review.js";
 import { run as runReview } from "../../scripts/audit-run-review.js";
 import { toRow } from "../../scripts/audit-ledger.js";
@@ -199,6 +207,21 @@ async function run() {
     }
   });
 
+  // --- E. what the grant rows must say, both directions (pure) -----------------------------------
+  await arm("E grant rows: only closed-to-browser and open-to-service proves the gate", async () => {
+    const row = (o = {}) => ({ signature: "public.f()", anon: false, authenticated: false, service_role: true, ...o });
+    assert.deepStrictEqual(grantProblems([row()], "f"), [], "the proving row is no problem");
+    assert.deepStrictEqual(grantProblems([row(), row({ signature: "public.f(text)" })], "f"), [], "every overload closed is no problem");
+    assert.strictEqual(grantProblems([row({ anon: true })], "f").length, 1, "anon holding EXECUTE is a problem");
+    assert.strictEqual(grantProblems([row({ authenticated: true })], "f").length, 1, "authenticated holding EXECUTE is a problem");
+    assert.strictEqual(grantProblems([row({ service_role: false })], "f").length, 1, "closed to the service role proves nothing");
+    assert.strictEqual(grantProblems([row(), row({ signature: "public.f(text)", anon: true })], "f").length, 1, "one open overload among closed ones is a problem");
+    assert.strictEqual(grantProblems([row({ anon: null })], "f").length, 1, "null is not a denial");
+    assert.strictEqual(grantProblems([{}], "f").length, 3, "a row with no answers proves nothing");
+    assert.strictEqual(grantProblems([], "f").length, 1, "zero overloads is never a pass");
+    assert.strictEqual(grantProblems(null, "f").length, 1, "an answer that is not a list is never a pass");
+  });
+
   // --- C / D. live ------------------------------------------------------------------------------
   const url = (process.env.SUPABASE_URL ?? "").replace(/\/+$/, "");
   const key = process.env.SUPABASE_SERVICE_KEY ?? "";
@@ -222,9 +245,26 @@ async function run() {
       console.log(`      live flow: ${list.map(e => `${e.check_slug}@${e.locations[0].location}`).join(", ")}`);
     });
   }
-  if (!url || !anon) {
-    notRun("AGT-239 live arm (D)", "SUPABASE_URL + VITE_SUPABASE_ANON_KEY absent -- the anon denial of rpc/audit_flow_checks is unverified here");
-  } else {
+  if (!url || (!key && !anon)) {
+    notRun("AGT-239 live arm (D)", "SUPABASE_URL + a key absent -- the anon denial of rpc/audit_flow_checks is unverified here");
+  }
+  if (url && key) {
+    await arm("D the grant: anon and authenticated hold no EXECUTE", async () => {
+      const rows = await readGrants(url, key, "audit_flow_checks");
+      const open = grantProblems(rows, "audit_flow_checks");
+      assert.deepStrictEqual(open, [],
+        `public.audit_flow_checks must be closed to both browser roles and open to the service role: ${open.join("; ")}`);
+      const self = grantProblems(await readGrants(url, key, "function_role_grants"), "function_role_grants");
+      assert.deepStrictEqual(self, [], `the reader itself must be closed to both browser roles (SES-315): ${self.join("; ")}`);
+      assert.deepStrictEqual(await readGrants(url, key, "agt612_no_such_function"), [],
+        "control: a name that is not there reads as zero rows, never as a denial");
+      console.log(`      grant: ${rows.map(r => r.signature).join(", ")} -- anon false, authenticated false, service_role true`);
+    });
+  }
+  if (url && key && !anon) {
+    console.log("      (the public-key HTTP probe did not run: VITE_SUPABASE_ANON_KEY absent; the grant arm above is the instrument here)");
+  }
+  if (url && anon) {
     await arm("D anon is denied", async () => {
       const res = await rpc(anon);
       const text = await res.text();
