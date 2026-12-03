@@ -300,7 +300,8 @@ async function run() {
 
   const now = Date.now();
   const scoped = open.filter(b => b.epic_id === null || plannedEpics.has(b.epic_id));
-  const atFive = scoped.filter(b => effectiveScore(b.need_score, liftsBy.get(b.id) ?? []) === 5);
+  // AGT-856 (John 2026-12-03, "Yes, 4s too"): arm 2 counts 4s and 5s.
+  const atFive = scoped.filter(b => effectiveScore(b.need_score, liftsBy.get(b.id) ?? []) >= 4);
 
   const hand = [];
   for (const b of atFive) {
