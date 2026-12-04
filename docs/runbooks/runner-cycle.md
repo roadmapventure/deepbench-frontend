@@ -4561,12 +4561,12 @@ accumulating one.
    fails, close normally and note it:** the routine's own cron is the designed fallback and the
    cost is minutes, never a wall.
 2. Note `CONTINUED IN-SESSION AS CYCLE <new id>` in the row you just closed at (6).
-3. **Re-enter at step 1** with the new cycle id and run every step exactly as a fresh cycle
-   would — step 1b (`chained (drain continuation)` is exempt from pacing, by spec), **step 3's
-   walls re-checked in full** (this is what bounds the loop — a wall-stop closes the continuation
-   cycle `did_not_run` and, per Gate A, ends the chain), selection at step 5 (the drain pick,
-   the atomic claim, all of it), build, QA, ship, and this tail again. One ticket per cycle row,
-   full ceremony per cycle — the second iteration earns no shortcut.
+3. **Re-enter at step 1** with the new id. Its pre-boot gate is ONE call (`AGT-740`),
+   `node scripts/boot-gate.js --cycle-id=<new id>`, never the bare SQL, which counts the row
+   you just opened as a peer lane; any exit but 0 closes it `did_not_run` with that line.
+   Then each step as a fresh cycle: 1b (chains are exempt from pacing), **step 3's walls in
+   full** (they bound the loop), step 5 (the pick, the atomic claim), build, QA, ship, tail.
+   One ticket per cycle row, full ceremony per cycle — the second iteration earns no shortcut.
 4. **The chain ends where a fresh cycle would end:** Gate A fails (a wall-stop or a `failed`
    close — **not** `gated_before_build`, which Gate A explicitly passes), Gate B fails (the drain
    retired, or every remaining named member is claimed), **Gate C fails (the pick is flagged

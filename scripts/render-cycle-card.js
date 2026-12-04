@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1158 | scripts/render-cycle-card.js | AGT-740 -- the pre-boot gate note names the chain's one call: a chained continuation reads the gate through scripts/boot-gate.js, never the bare SQL, which counts the row it just opened as a peer lane.
 // DeepBench v7.0.1155 | scripts/render-cycle-card.js | AGT-511 -- step 9 names (7h).
 // DeepBench v7.0.1115 | scripts/render-cycle-card.js | AGT-321 -- step 3 carries blocks [1, 2, 3]: the day clause, the cap resolver and the day token wall command.
 // DeepBench v7.0.1100 | scripts/render-cycle-card.js | AGT-596 -- premise delivered.
@@ -132,7 +133,7 @@ export function blocksByStep(steps, blocks) {
 // with several unreconstructable commands needs several blocks; one index per step was the constraint
 // that hid one of them.
 export const NOTES = {
-  gate:       { outcome: "should_boot true → step 0 (a mode? L180 first); false → did_not_run", block: 1 },
+  gate:       { outcome: "should_boot true → step 0 (a mode? L180 first); false → did_not_run; chain: boot-gate.js", block: 1 },
   "0":        { outcome: "branch session/cycle-<UTC>; never main; an unattended cycle writes no .claude/", block: 1 },
   "0b":       { outcome: "a silent predecessor is REPORTED IN A ROW John reads; never close a row that is not yours", block: 1 },
   "1":        { outcome: "insert runner_cycles with the claimed id, outcome NULL; this step notifies nothing", block: 1 },
