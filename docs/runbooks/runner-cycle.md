@@ -4097,9 +4097,8 @@ every rebuild. **The page's shape is now the LOCKED SECTION ORDER in `briefing-p
 requirements this step used to carry are **struck by John's explicit removal**: the **"Next up"
 top-five section** and the compact **"Next 3"** line at the page top (registers B25/B26). Their
 replacement is **§8's queue matrix and §11's now-tier census (`SES-126`, shipped
-`v7.0.161`)** — the forward view of the queue lives there now. (Historical: between `SES-124`
-and `SES-126` the page briefly carried no forward view at all; that window closed at
-`v7.0.161`.) Do not reinstate the struck B25/B26 sections to change that.
+`v7.0.161`)** — the forward view of the queue lives there now. Do not reinstate the struck
+B25/B26 sections to change that.
 **The page's open QUESTIONS now render as the yes/no question list from `runner_questions`
 (`SES-99`), max 5, newest first**. A question
 a cycle wants to ask John is **INSERTed into `runner_questions`** (before-image `row_data = NULL`,
@@ -4427,6 +4426,9 @@ Governance Architect files, for every source, after a reproduced cause and a tes
 the `designer` sub-agent as `(7f)` runs the manager (`--agent=designer --capability=design-ruling`;
 log `--ai-type=design-ruling --feature=design-ruling:ds-ruling-intent:depth1`), then `--dry-run` →
 `--apply … --cycle-id=<your cycle id>`. Never gates.
+
+**(7h) RE-READ YOUR SHIP'S CI (`AGT-511`).** Every cycle:
+`node scripts/ship-ci-reread.js --cycle-id=<your cycle id>`. No gate.
 
 **(8) A DRAINING CYCLE CONTINUES THE DRAIN IN-SESSION — SIX GATES, ONE CALL (`SES-139`,
 `v7.0.176`; actuator replaced by `SES-141` `v7.0.180`, replaced again and FINAL by `SES-140`

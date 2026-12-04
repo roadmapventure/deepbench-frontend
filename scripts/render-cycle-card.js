@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1155 | scripts/render-cycle-card.js | AGT-511 -- step 9 names (7h).
 // DeepBench v7.0.1115 | scripts/render-cycle-card.js | AGT-321 -- step 3 carries blocks [1, 2, 3]: the day clause, the cap resolver and the day token wall command.
 // DeepBench v7.0.1100 | scripts/render-cycle-card.js | AGT-596 -- premise delivered.
 // DeepBench v7.0.1073 | scripts/render-cycle-card.js | AGT-319 -- a render writes the card and nothing else: `--write` no longer re-pins the live dm-knowledge-cycle-card row, refuses the flags only the re-pin reads, and prints RE-PIN OWED when the card changed. The re-pin is its own command, run once on the final card (`--sync-knowledge --repin`), and the ship gate holds it: ses-378d is in the related set of any card change.
@@ -157,7 +158,7 @@ export const NOTES = {
   "8b-bis":   { outcome: "exit 1 → claim one id block in ONE call, then --apply; exit 2 is never a pass", block: 1 },
   "8c":       { outcome: "age triggers, premise decides; on spare capacity, never instead of the build", block: 1 },
   "8d":       { outcome: "0 rows = nothing owed; one review per cycle, never instead of the build", block: 1 },
-  "9":        { outcome: "write the record; ONE close+release statement; THEN the gate; (7a-ter) regrade-current.js", block: 2 },
+  "9":        { outcome: "ONE close+release, THEN the gate; (7a-ter) regrade-current.js; (7h) ship-ci-reread.js", block: 2 },
 };
 
 // Pure. The blocks a step's note selects, in the order the note names them, each already known to fit.
