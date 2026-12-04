@@ -67,7 +67,7 @@ const DECISIONS = "docs/runbooks/session-decisions.md";
 // The flag exactly as it must appear in both runbooks, and the number of blocks in each. Measured
 // at this ship, not recalled: 0 and 0 before, 3 and 2 after (§2's own before/after ladder).
 const FLAG = "--patterns-applied=<answer.patterns_applied>";
-const CYCLE_BLOCKS = 3;
+const CYCLE_BLOCKS = 2;
 const SETUP_BLOCKS = 2;
 
 // The turn under test. The two numbers are ses-424e's CITED pair, so both halves of the one path
@@ -272,7 +272,7 @@ export default async function run_() {
   const countFlag = src => src.split("\n").filter(l => l.includes(FLAG)).length;
   assert.equal(countFlag(cycleSrc), CYCLE_BLOCKS,
     `${CYCLE} must carry \`${FLAG}\` on ${CYCLE_BLOCKS} lines -- one per scripts/agent-log.js ` +
-    `block (devmanager, designer, builder), got ${countFlag(cycleSrc)}. It was 0 before this ` +
+    `block (devmanager, designer), got ${countFlag(cycleSrc)}. It was 0 before this ` +
     "slice: a command nobody is told to pass cites nothing, which is why the table held 0 rows " +
     "with the whole mechanism already shipped.");
   assert.equal(countFlag(setupSrc), SETUP_BLOCKS,

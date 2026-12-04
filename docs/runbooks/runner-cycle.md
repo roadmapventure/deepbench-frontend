@@ -2927,12 +2927,12 @@ node scripts/verifier.js --check-kickoff=<the kickoff_path> --pre-build-baseline
    prompt:** *Run the task's `heartbeat` command after the baseline, after every kickoff task,
    before run-all and before the push.*
 
-   Then log the run (`SES-359`):
+   On its return, save `$S/builder.json`, call `get_session`, then (`AGT-599`):
 
 ```
-node scripts/agent-log.js --agent=builder --capability=build-ticket --model=<the assembly's llm.model> \
-  --ai-type=agent-turn --feature=build-ticket:bd-build-intent:depth0 \
-  [--input-tokens=N --output-tokens=N] --cycle=<your cycle id> --patterns-applied=<answer.patterns_applied>
+node scripts/builder-return.js --cycle-id=<your cycle id> --builder=$S/builder.json \
+  --model=<the assembly's llm.model> --session=<file|none> [--input-tokens=N --output-tokens=N]
+# = reading 1 + its `agent-log.js --agent=builder` run
 ```
 
    Exit 2 is a finding here for the same reason step 6 gives.

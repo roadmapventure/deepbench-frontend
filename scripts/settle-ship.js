@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1156 | scripts/settle-ship.js | AGT-599 -- builder-return gate.
 // DeepBench v7.0.1099 | scripts/settle-ship.js | AGT-591 -- a `blocked` Builder return settles `partial` (sixth trigger); --may-push refuses its push.
 // DeepBench v7.0.1094 | scripts/settle-ship.js | AGT-582 -- SES-247 branch (c) gets its writer.
 // DeepBench v7.0.988 | scripts/settle-ship.js | AGT-634 -- an id-less STOP LINE sentence closes partial only when it DECLARES it, never when it describes the behaviour shipped.
@@ -110,6 +111,7 @@ import { fileURLToPath } from "url";
 // point this file touches it (no network, no disk, no process.env in resolveCycleCost()).
 import { resolveCycleCost, SUBSCRIPTION_LANES } from "../lib/activity-log.js";
 import { retireStaleShipCards } from "./retire-ship-cards.js";
+import { owedFor } from "./builder-return.js";
 
 // ---------------------------------------------------------------------------------------------
 // The pure half. Nothing below this block reads the network, the disk, or process.env, so
@@ -1424,6 +1426,8 @@ async function main() {
   const key = process.env.SUPABASE_SERVICE_KEY;
   if (!base) fail("SUPABASE_URL is not set — the ticket row is read over REST.");
   if (!key) fail("SUPABASE_SERVICE_KEY is not set — the ticket row is read over REST.");
+  const owed = builderAnswer && typeof cycleId === "string" && cycleId ? await owedFor(cycleId) : [];
+  if (owed.length) fail(`refused — the Builder's return owes ${owed.join("; ")}; run scripts/builder-return.js first (AGT-599).`);
 
   const rows = await rest(base, key, `backlog_items?backlog_id=eq.${encodeURIComponent(ticket)}&select=*`, {}, "read row");
   if (!Array.isArray(rows) || rows.length !== 1) {
