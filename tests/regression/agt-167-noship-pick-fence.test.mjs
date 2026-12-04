@@ -1,3 +1,4 @@
+// DeepBench v7.0.1159 | tests/regression/agt-167-noship-pick-fence.test.mjs | AGT-857 -- the counted set is failed and reverted; a still-open or rule-filtered cycle is not a no-ship (M6-11).
 // DeepBench v7.0.946 | tests/regression/agt-167-noship-pick-fence.test.mjs | the count is a STREAK SINCE THE
 // LAST SHIP (docs/design/noship-streak-since-last-ship.sql). It was a lifetime count, so AGT-304 -- 37 ships
 // and 4 scattered failures -- was fenced out of the pick from 2026-10-30. ARM A's oracle now counts the
@@ -154,7 +155,7 @@ async function run() {
     if (key2 == null) continue;
     if (c.backlog_item_id != null && uuidToId.has(c.backlog_item_id)) viaUuid += 1;
     const t = Date.parse(c.started_at);
-    keyed.push({ id: key2, t, shipped: c.outcome === "shipped" });
+    keyed.push({ id: key2, t, shipped: c.outcome === "shipped", counts: c.outcome === "failed" || c.outcome === "reverted" });
     total.set(key2, (total.get(key2) ?? 0) + 1);
     if (c.outcome === "shipped") lastShip.set(key2, Math.max(lastShip.get(key2) ?? -Infinity, t));
     else lifetimeNoship.set(key2, (lifetimeNoship.get(key2) ?? 0) + 1);
@@ -162,7 +163,7 @@ async function run() {
   // THE ORACLE: non-shipping cycles that started after the ticket's latest shipped cycle.
   const noship = new Map();
   for (const k of keyed) {
-    if (!k.shipped && k.t > (lastShip.get(k.id) ?? -Infinity)) noship.set(k.id, (noship.get(k.id) ?? 0) + 1);
+    if (k.counts && k.t > (lastShip.get(k.id) ?? -Infinity)) noship.set(k.id, (noship.get(k.id) ?? 0) + 1);
   }
 
   // A sample wide enough to exercise both join halves, shipped exclusion, the empty case, and the
@@ -275,7 +276,7 @@ async function run() {
       headers: { Prefer: "return=representation" },
       body: JSON.stringify(Array.from({ length: cap }, (_, i) => ({
         stamp: fixStamp, trigger: "scheduled", item_id: fixId,
-        outcome: "gated_before_build", started_at: fixtureAt(100 + i),
+        outcome: "failed", started_at: fixtureAt(100 + i),
       }))),
     });
     assert.equal(gated.length, cap, `B2: expected ${cap} fixture cycles, created ${gated.length}`);
@@ -346,7 +347,7 @@ async function run() {
 
     // -- B6. THE AGT-304 SHAPE. Two failures after that ship: lifetime non-shipping is cap+1 (over the
     // cap), the streak is 2 (under it) -> must be offered. The lifetime counter refuses it here.
-    await addCycles("gated_before_build", [600, 601]);
+    await addCycles("failed", [600, 601]);
     assert.equal(await noshipOf(url, key, fixId), 2, "B6: two failures after the last ship must count 2");
     const q6 = await queue(url, key);
     assert.equal(laneRefs(q6, EXPECTED_LANE).filter(r => r === fixId).length, 1,
@@ -354,7 +355,7 @@ async function run() {
       `It is not, so the fence is counting failures across ships again.`);
 
     // -- B7. A REAL STREAK still binds: cap failures in a row after the last ship -> refused.
-    await addCycles("gated_before_build", Array.from({ length: cap - 2 }, (_, i) => 700 + i));
+    await addCycles("failed", Array.from({ length: cap - 2 }, (_, i) => 700 + i));
     assert.equal(await noshipOf(url, key, fixId), cap, `B7: ${cap} failures since the last ship must count ${cap}`);
     const q7 = await queue(url, key);
     assert.equal(refsOf(q7).has(fixId), false,
@@ -364,6 +365,52 @@ async function run() {
     console.log(`    [B] lane (c) fence walked at cap ${cap}: offered at 0, refused at ${cap}, ` +
       `offered again at ${cap - 1} of ${cap}, still offered at ${cap - 1} of ${cap + 4}, ` +
       `reset to 0 by a later ship, offered at 2 since the ship (${cap + 1} lifetime), refused at a streak of ${cap}`);
+
+    // -- B8 (AGT-857, v7.0.1159). THE COUNTED SET IS THE CYCLES THAT TRIED. From B7's streak of
+    // `cap`, a ship resets it and `cap - 1` FAILED cycles leave the fixture one short of the fence.
+    // A still-open row (outcome NULL -- the calling cycle's own row, which is what disqualified the
+    // pick before this ticket) and a rule-filtered `did_not_run` cycle (M6-11) must each leave the
+    // count at `cap - 1` and the ticket offered; only another cycle that TRIED may close the fence.
+    await addCycles("shipped", [800]);
+    assert.equal(await noshipOf(url, key, fixId), 0, "B8: the reset ship before this arm must read 0");
+    await addCycles("failed", Array.from({ length: cap - 1 }, (_, i) => 810 + i));
+    assert.equal(await noshipOf(url, key, fixId), cap - 1,
+      `B8: ${cap - 1} failed cycles since the last ship must count ${cap - 1} before the arm opens`);
+    const q8a = await queue(url, key);
+    assert.equal(laneRefs(q8a, EXPECTED_LANE).filter(r => r === fixId).length, 1,
+      `B8: at a streak of ${cap - 1} under a cap of ${cap}, ${fixId} must be offered before the arm adds a row`);
+
+    // (i) A STILL-OPEN ROW. `outcome` NULL is a cycle that has not finished, not a no-ship.
+    await addCycles(null, [900]);
+    assert.equal(await noshipOf(url, key, fixId), cap - 1,
+      `B8(i): a still-open cycle (outcome NULL) must not count. A reading of ${cap} is the defect ` +
+      `AGT-857 fixes -- recording the pick is what disqualified the pick.`);
+    const q8i = await queue(url, key);
+    assert.equal(laneRefs(q8i, EXPECTED_LANE).filter(r => r === fixId).length, 1,
+      `B8(i): with ${cap - 1} failures and one still-open cycle, ${fixId} must still be offered by lane ` +
+      `${EXPECTED_LANE}. It is not, so a cycle's own open row still closes the fence behind it.`);
+
+    // (ii) A RULE-FILTERED CYCLE. M6-11: a ticket a rule filtered is not a no-ship.
+    await addCycles("did_not_run", [901]);
+    assert.equal(await noshipOf(url, key, fixId), cap - 1,
+      `B8(ii): a did_not_run cycle is rule-filtered and must not count (M6-11) -- the count moved off ${cap - 1}`);
+    const q8ii = await queue(url, key);
+    assert.equal(laneRefs(q8ii, EXPECTED_LANE).filter(r => r === fixId).length, 1,
+      `B8(ii): a did_not_run cycle must not fence ${fixId} -- that spends one of the cap's lives on a ` +
+      `cycle a rule refused rather than on one that tried.`);
+
+    // (iii) A CYCLE THAT TRIED. The fence must still close at the cap -- AGT-857 narrowed the
+    // counted set, it did not remove the rule.
+    await addCycles("failed", [902]);
+    assert.equal(await noshipOf(url, key, fixId), cap,
+      `B8(iii): ${cap} failed cycles since the last ship must count ${cap}`);
+    const q8iii = await queue(url, key);
+    assert.equal(refsOf(q8iii).has(fixId), false,
+      `B8(iii): ${cap} cycles that TRIED and did not ship must fence ${fixId} in every lane. It is ` +
+      `still offered, so AGT-857 removed the safety rule instead of narrowing its counted set.`);
+
+    console.log(`    [B8] the counted set at cap ${cap}: offered at ${cap - 1} failed, still offered with ` +
+      `a still-open row, still offered with a did_not_run row, refused at ${cap} failed`);
   } finally {
     // Cycles first, then the ticket. Both by their text key, so a write that landed and then threw
     // while parsing its response is still swept.
