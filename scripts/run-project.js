@@ -781,16 +781,34 @@ export function answerErrors(answer, state) {
 // server-side `UPDATE ... WHERE`, exactly the atomic form § 2c specifies. There is no SELECT
 // anywhere near it -- a check-then-claim pair is what let cycles `e36d4379` and `4da5a7bd` both
 // build `ADM-1` seventeen seconds apart.
-export function claimQueryFor(backlogId, cutoffIso) {
+export function claimQueryFor(backlogId, cutoffIso, ownerCycleId = null) {
   const id = encodeURIComponent(String(backlogId));
   const cutoff = encodeURIComponent(String(cutoffIso));
+  // AGT-755: THE CALLING CYCLE'S OWN ROW IS NOT A PEER'S. The two limbs above admit an unheld or
+  // an expired row and nothing else, so a cycle that already holds this ticket's claim -- which
+  // rule B40 REQUIRES it to take at pick time -- matched 0 rows at its own claim step and
+  // claimOutcome() reported `a live peer holds this ticket`, the peer being the asker. Three live
+  // cycles lost their manager's whole answer to it (88eeb7c0 on AGT-672, 5584159a on AGT-571,
+  // b619954b), and runner-cycle.md:1986 had already ruled the case ACTABLE as the stored pick
+  // (`pick_source=own-claim`), so the runbook and the claim disagreed and the claim won.
+  //
+  // THE LIMB IS NEVER GATED ON `pickSource`. A chained drain continuation re-running pass two
+  // holds its own claim while the pick path still names the ticket, so an own-claim-only gate
+  // would keep refusing exactly that cycle. The guard is the id itself.
+  //
+  // AND IT NEVER FREES A STOP. `claimerFor()` already refuses a blank, so in the driver `o` is
+  // this cycle's id or the call never happens; here a blank or a STOPPED-BY-JOHN-prefixed owner
+  // contributes NO limb, which keeps the two-argument string byte-identical and keeps John's stop
+  // unclaimable even if some later caller passed the sentinel in as an owner (AGT-482's fence).
+  const o = String(ownerCycleId ?? "").trim();
+  const own = (!o || o.startsWith(STOP_CLAIM_PREFIX)) ? "" : `,claimed_by.eq.${encodeURIComponent(o)}`;
   // AGT-482: TWO conditions free a claim, never one. Age (`claimed_at.lt.<cutoff>`, 6h) is now
   // AND-ed with the stop (`claimed_by.not.like.STOPPED-BY-JOHN*`), so a STOPPED-BY-JOHN row is
   // unclaimable at any age -- at 24h the live 18-day-old stops would have been re-claimed the
   // moment the pick offered one, and at 6h the hole is wider. Both still ride IN the query, so the
   // PATCH stays the single server-side `UPDATE ... WHERE` § 2c specifies.
   return `backlog_items?backlog_id=eq.${id}&status=neq.done`
-    + `&or=(claimed_by.is.null,and(claimed_at.lt.${cutoff},claimed_by.not.like.${STOP_CLAIM_PREFIX}*))`
+    + `&or=(claimed_by.is.null,and(claimed_at.lt.${cutoff},claimed_by.not.like.${STOP_CLAIM_PREFIX}*)${own})`
     + `&select=backlog_id,claimed_by,claimed_at`;
 }
 
@@ -984,7 +1002,10 @@ async function recordDeclineSkip({ base, key, args, answer, state }) {
   }
   return {
     extra: { skip_recorded: rec.row ?? null },
-    line: `\n  skip: recorded on ${dec.skip.p_backlog_id} (reason_kind other) as ${rec.row ?? "no id returned"}`
+    // AGT-755 T2: record_skip() returns public.runner_skips -- a WHOLE ROW -- so `${rec.row}`
+    // rendered the literal `[object Object]` on stderr (seen live on cycle c99bc054). The id is
+    // what this line means to print; `extra.skip_recorded` still carries the whole row.
+    line: `\n  skip: recorded on ${dec.skip.p_backlog_id} (reason_kind other) as ${rec.row?.id ?? "no id returned"}`
       + ` -- the ledger row is the only write; the board was not moved`,
   };
 }
@@ -1450,7 +1471,8 @@ async function main() {
           prose: `run-project: ${named.error}. Exiting ${EXIT_CANNOT_RUN} -- nothing was written.` });
       }
       const claimer = named.claimer;
-      const r = await rest(base, key, claimQueryFor(target, cutoff), {
+      // AGT-755: `claimer` third -- the row THIS cycle already holds is admitted, a peer's is not.
+      const r = await rest(base, key, claimQueryFor(target, cutoff, claimer), {
         method: "PATCH",
         headers: { Prefer: "return=representation" },
         // claimed_by / claimed_at and NOTHING else: SES-316. A claim is coordination, not a
