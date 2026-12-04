@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1157 | scripts/transcript-reading.js | AGT-461 -- `--write=<cycle id>` PATCHes the two token columns of that cycle's own row, so the number the script measured is the number stored instead of one a session re-typed out of this script's print. A measured window overwrites a typed one (kickoff D5); nothing measured writes nothing.
 // DeepBench v7.0.1141 | scripts/transcript-reading.js | AGT-828 -- a cycle's token spend read from
 // the harness's own transcripts, so `est_tokens_dev` / `est_tokens_qa` carry a number instead of a
 // NULL the day token wall has to fail closed on.
@@ -94,6 +95,45 @@ export function windowSpend(texts, { fromMs = -Infinity, midMs, toMs = Infinity 
   return { dev: total, qa: 0, calls: kept.length, split: UNMEASURED };
 }
 
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// AGT-461: the reading WRITES ITSELF onto the cycle row. Before this the three lines above were
+// printed and a session re-typed them into step 9's close UPDATE by hand -- 8 of 8 building cycles
+// since 2026-12-01 carried a pasted number, and a paste is a place a measurement can be mistyped,
+// rounded or skipped.
+//
+// A NULL IS NEVER WRITTEN OVER A NUMBER, AND A 0 IS NEVER INVENTED (AGT-321). `r.dev === null` means
+// the window held no readable call, so there is nothing to store and NO request is made: a typed
+// `get_session` delta survives exactly where no transcript exists, which is the only case the two
+// instruments disagree about. Everywhere else both measure the same spend and this one is a
+// script's rather than a paste.
+//
+// TWO COLUMNS OF ONE ROW THE CALLER ALREADY OWNS, and no trigger fires on either of them
+// (`runner_cycles` triggers: INSERT, UPDATE OF last_step/outcome, UPDATE OF notes). The response is
+// read back as a one-element array: PostgREST answers 2xx with `[]` for an id that matches nothing,
+// so "no such cycle" is a distinct, named outcome and not a silent success.
+export async function writeCycle(cycleId, r, env = process.env, doFetch = fetch) {
+  const none = why => ({ code: why === null ? 0 : 1, line: `written: none${why === null ? " (not measured)" : ` (${why})`}` });
+  try {
+    if (r?.dev === null) return none(null);
+    const url = String(env.SUPABASE_URL ?? "").trim().replace(/\/+$/, "");
+    const key = String(env.SUPABASE_SERVICE_KEY ?? "").trim();
+    if (!url || !key) return none("no credentials");
+    const res = await doFetch(`${url}/rest/v1/runner_cycles?id=eq.${cycleId}`, {
+      method: "PATCH",
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json",
+        Prefer: "return=representation" },
+      body: JSON.stringify({ est_tokens_dev: r.dev, est_tokens_qa: r.qa }),
+    });
+    if (!res || !res.ok) return none(`HTTP ${res?.status}`);
+    const body = await res.json().catch(() => null);
+    if (!Array.isArray(body) || body.length !== 1) return none("no such cycle");
+    return { code: 0, line: `written: runner_cycles ${cycleId}` };
+  } catch (e) {
+    return none(String(e?.message ?? e));
+  }
+}
+
 // Pure. The three lines step 9 writes.
 export function closeLines(r) {
   const n = v => (v === null || v === undefined ? "NULL" : String(v));
@@ -109,7 +149,7 @@ function arg(name, argv = process.argv) {
   return hit === undefined ? undefined : hit.slice(name.length + 3);
 }
 
-function main() {
+async function main() {
   // Nothing has been printed yet when this fires, so stdout stays empty on exit 2.
   const refuse = why => { process.stderr.write(`transcript-reading: ${why}\n`); process.exitCode = 2; };
   const from = arg("from");
@@ -133,15 +173,28 @@ function main() {
     toMs = Date.parse(to);
     if (!Number.isFinite(toMs)) return refuse(`--to=${to} is not a time Date.parse understands`);
   }
-  const print = r => process.stdout.write(closeLines(r).join("\n") + "\n");
+  // AGT-461. Validated BEFORE a single line is printed, same as a bad time: a caller that mistyped
+  // the cycle id must not get the three lines and a silent no-write, because the three lines are
+  // exactly what it would then paste by hand.
+  const write = arg("write");
+  if (write !== undefined && !UUID.test(write)) {
+    return refuse(`--write=${write} is not a cycle uuid -- the row to charge must be named exactly`);
+  }
+  const print = async r => {
+    process.stdout.write(closeLines(r).join("\n") + "\n");
+    if (write === undefined) return;
+    const w = await writeCycle(write, r);
+    process.stdout.write(w.line + "\n");
+    process.exitCode = w.code;
+  };
   const sessionId = String(process.env.CLAUDE_CODE_SESSION_ID ?? "").trim();
-  if (!sessionId) return print(empty(NO_SESSION_ID));
+  if (!sessionId) return await print(empty(NO_SESSION_ID));
   const files = findTranscripts(sessionId, process.env);
-  if (!files.length) return print(empty(NO_TRANSCRIPT));
+  if (!files.length) return await print(empty(NO_TRANSCRIPT));
   const texts = files.map(f => { try { return fs.readFileSync(f.file, "utf8"); } catch { return ""; } });
-  return print(windowSpend(texts, { fromMs, midMs, toMs }));
+  return await print(windowSpend(texts, { fromMs, midMs, toMs }));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  main();
+  await main();
 }

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1157 | scripts/close-session.js | AGT-461 -- the close records this SESSION's cost into public.session_costs (scripts/session-cost.js), carrying the name and the ticket it already owns. Best-effort: never an exit code.
 // DeepBench v7.0.942 | scripts/close-session.js | AGT-460
 //
 // THE SIX STEPS EVERY SESSION CLOSES WITH, in the one order that is correct, from
@@ -43,6 +44,7 @@ import path from "path";
 import { execFileSync, spawnSync } from "child_process";
 import { fileURLToPath } from "url";
 import { credentials, noCredentials, reassertClaim, recomputeBacklogQueue, releaseClaim } from "./lib/session-db.mjs";
+import { recordSessionCost } from "./session-cost.js";
 
 const WHO = "close-session";
 const EXIT_OK = 0;
@@ -232,6 +234,8 @@ async function main(argv = process.argv.slice(2)) {
     record(6, "release the claim", rel.released ? "released" : `NOT released (${rel.rows} rows)`,
       rel.released ? "one guarded UPDATE, after the push" : "the guard held: the claim had already moved");
   }
+
+  if (!opts.dryRun) out.session_cost = await recordSessionCost({ name: opts.name, tickets: [opts.ticket] });
 
   // Then the worktree, handed over rather than run — see the header for why.
   out.worktree_removal = [
