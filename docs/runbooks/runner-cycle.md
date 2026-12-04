@@ -670,6 +670,20 @@ node scripts/check-routine-prompt.js --routine=runner --prompt="$T" --out=docs/a
   other than 1). Write no file; name the reason in this cycle's row. The prose drift note in
   `runner_cycles.notes` is the fallback for this case only.
 
+**ONE PRE-CLAIM CALL, ahead of every hand read below (`AGT-716`, `v7.0.1161`).** Run it once, as
+soon as your cycle row exists:
+
+```bash
+SUPABASE_URL=… SUPABASE_SERVICE_KEY=… node scripts/preclaim-state.js --cycle-id=<your cycle id> --trigger='<your prompt''s trigger: line, verbatim>' --json
+```
+
+**0** clear, carry on; **1** a wall stands and each printed line names which; **2** could not tell
+(bad flags, credentials, transport, a non-200) — a stop, never a green. The block answers
+`scheduler_gate` for **1b**, `day_token_cap` for **3**, `ci_conclusions` for **4a**, `rerank_due`
+for **4c**, `hygiene_due` for **4e**, `pick` for **5** and `caps` for **5a**: **do not re-derive any
+of them by hand.** It does NOT replace step 4's dev probe, step 3's `platform_budget_status()` and
+`day-token-wall.js`, or 4c / 4e's two passes when their flag is true. It reports; it never claims.
+
 **1b. THE SETTINGS GATE — John's Automation panel, honoured (`SES-143`, `v7.0.182`, migration
 `ses143_runner_settings`).** §2b of the briefing gives John a scheduler switch with an interval and
 a drain switch. This is the step that makes them binding. Run it immediately after your cycle row
