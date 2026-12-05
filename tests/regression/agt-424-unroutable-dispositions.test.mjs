@@ -11,7 +11,7 @@
 //
 // ARMS.
 //   A  PURE. One worklist, two findings: `au` from `auditor` (routable, precedence 20) and `new`
-//      from `runner-cycle` (no route row in LIVE_ROUTES -- that is the whole premise). A1 the
+//      from `hand` (no route row in LIVE_ROUTES -- that is the whole premise). A1 the
 //      filing group is still REFUSED, now with the way out appended. A2 THE DISCRIMINATOR: the
 //      omission refusal names the missing row and the dispositions. A3 the five non-filing kinds
 //      each validate clean. A4 the CONTROLS that prove the clause is route-gated, not blanket:
@@ -40,22 +40,22 @@ const SKILL_ROWS = ["84c096ec-0c5a-41a7-abef-e51ee440a4d9", "a6d3568f-3a39-44ff-
 const OLD_SENTENCE = "A source with no route stops the review; say so in summary_for_john.";
 const NEW_SENTENCE = `An open finding whose source has no route cannot be ticketed; ${UNROUTABLE_DISPOSITIONS}.`;
 
-// `au` is routable (LIVE_ROUTES carries source auditor); `runner-cycle` is in no row of it.
+// `au` is routable (LIVE_ROUTES carries source auditor); `hand` is in no row of it.
 const wl = [{ id: "au", source: "auditor", finding_type: "defect" },
-            { id: "new", source: "runner-cycle", finding_type: "defect" }];
+            { id: "new", source: "hand", finding_type: "defect" }];
 const review = g => ({ groups: g, summary_for_john: "qa", patterns_applied: [] });
 const rc = ids => ({ kind: "root-cause", title: "t", root_cause: "r", fix: "f", project: "general",
                      test: { reproduced: true, how: "h", result: "r" }, finding_ids: ids });
 const V = g => validateReview(review(g), wl, "2026-W41", undefined, LIVE_ROUTES, []);
 
-const UNROUTED = "finding new not covered -- its source runner-cycle has no finding_routes row " +
+const UNROUTED = "finding new not covered -- its source hand has no finding_routes row " +
                  `(AGT-380), so it cannot be ticketed: ${UNROUTABLE_DISPOSITIONS}`;
 
 async function run() {
   // ---- A1. the filing group is still refused, and now says what to do instead ----------------
   const a1 = V([rc(["au", "new"])]).refusals;
   assert.equal(a1.length, 1, `a root-cause filing an unroutable finding is ONE refusal; got ${JSON.stringify(a1)}`);
-  assert.ok(a1[0].startsWith("finding new has unmapped source runner-cycle"),
+  assert.ok(a1[0].startsWith("finding new has unmapped source hand"),
     `routeGroup()'s own text must lead the refusal, unchanged; got ${a1[0]}`);
   assert.ok(a1[0].endsWith(`; or ${UNROUTABLE_DISPOSITIONS}`),
     `the way out is appended to the unmapped-source throw; got ${a1[0]}`);

@@ -434,7 +434,7 @@ async function run() {
           assert.ok(findingId, `the not-needed line must name the findings handle; got ${an.stdout.slice(0, 400)}`);
 
           const f = await req(url, key,
-            `audit_findings?id=eq.${findingId}&select=fingerprint,status,ruling,ruled_by,found_by,finding_type,family,kind,confidence,governing_fact,locations,proposed_resolution`);
+            `audit_findings?id=eq.${findingId}&select=fingerprint,status,ruling,ruled_by,found_by,finding_type,family,check_slug,kind,confidence,governing_fact,locations,proposed_resolution`);
           const fr = (f.json ?? [])[0];
           assert.ok(fr, `the finding must read back; got ${describe(f)}`);
 
@@ -446,7 +446,6 @@ async function run() {
           assert.equal(fr.found_by, "victoria", "found by Victoria");
           assert.equal(fr.ruled_by, "victoria", "and ruled by her");
           assert.equal(fr.finding_type, "proposal");
-          assert.equal(fr.family, "other");
           assert.equal(fr.kind, "other");
           assert.equal(fr.confidence, "high");
           assert.equal(fr.governing_fact, GOOD, "and it records the source she read");
@@ -473,6 +472,18 @@ async function run() {
             assert.equal(fr.status, "listed",
               "status listed -- the proposal is on the findings board, and no ticket was written");
             assert.equal(fr.ruling, nnAnswer.reason, "with her reason as the ruling");
+            // AGT-380: the family and the check belong to the row the WRITER wrote, so they are
+            // assertable exactly on the run that wrote it -- the same reason `status = 'listed'` is.
+            // A same-week repeat gets back this file's own 2026-W49 row (family `other`, check_slug
+            // NULL, both immutable under audit_findings_guard()), which was written before the
+            // writer named either, so asserting them in the every-run band would fail on a repeat
+            // for a reason that has nothing to do with the change.
+            assert.equal(fr.family, "paperwork",
+              "AGT-380: apply_requirement_verdict() names its own family at insert -- `other` is the " +
+              "pre-AGT-380 shape, where finding_family('victoria') fell through to the catch-all");
+            assert.equal(fr.check_slug, "requirement-citation-refused",
+              "AGT-380: and its own check_slug, so the refusal is groupable without a map lookup -- " +
+              "NULL is the pre-change shape");
           }
           assert.equal(await count(url, key, findingsQ), findingsBefore + (repeat ? 0 : 1),
             repeat
