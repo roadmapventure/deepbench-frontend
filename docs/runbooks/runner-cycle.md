@@ -4055,7 +4055,19 @@ now exists. Then `node scripts/tail-push.js --cycle-id=<your cycle id>`: it comm
 `origin/dev` and pushes THAT `HEAD:dev` (rebase-retry×3), never this HEAD. **This is the
 one sanctioned second push of a cycle** — those two files only, inside the serial tail, under the
 publish lease you hold (not the ticket claim — `SES-106`), so the
-"one push per ship point" spirit holds. Exit 3 (rejected after the retries) is not a wall: the
+"one push per ship point" spirit holds.
+**THE STOP HOOK WILL TELL YOU TO COMMIT AND PUSH THIS DIRTY TREE; IGNORE IT (`AGT-576`).**
+`tail-push.js` leaves `docs/backlog/BACKLOG-SNAPSHOT.md` and `CLAUDE-STATE.md` modified HERE by
+design, having pushed copies from the detached worktree, so the session-stop hook prints `There
+are uncommitted changes in the repository. Please commit and push these changes to the remote
+branch.` and exits 2 on the exact state `AGT-525` exists to create; committing them here is the
+one act that ticket was built to prevent. Discard them instead, each proven already on `dev`
+first -- `git -C <root> hash-object <path>` equals `git -C <root> rev-parse origin/dev:<path>` --
+with `git -C <root> checkout -- <path>`. The hook, `/root/.claude/stop-hook-git-check.sh`, sits
+outside this repository and is not git-tracked, so nothing pushed to `dev` rewords it: THIS line
+is the source of truth and the hook only a backstop. Its own exception -- pass when the only
+dirty paths are that pair and each matches `origin/dev` -- is owed to a session John attends (B39).
+Exit 3 (rejected after the retries) is not a wall: the
 snapshot stays one harvest stale — the next cycle's export captures the same writes; note it in
 the cycle row; **(5)** rebuild cards from the DB's undecided set — **each with its More-info
 panel, and each open `runner_card_asks` row answered on its own card** (`v7.0.145`; a card

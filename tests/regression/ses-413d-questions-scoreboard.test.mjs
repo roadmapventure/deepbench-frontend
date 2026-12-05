@@ -1,3 +1,4 @@
+// DeepBench v7.0.1180 | tests/regression/ses-413d-questions-scoreboard.test.mjs | AGT-576 -- the dirty pair is expected
 // DeepBench v7.0.1179 | tests/regression/ses-413d-questions-scoreboard.test.mjs | AGT-558 -- 18 passages archived
 // DeepBench v7.0.1161 | tests/regression/ses-413d-questions-scoreboard.test.mjs | AGT-716 -- BYTES_AT_SHIP re-pinned 380024 -> 380915: step 1 gains AGT-716's one pre-claim call, an 891 B
 // paragraph (the command, the three exits, the seven key-to-step pairs and what it does not replace) --
@@ -298,7 +299,12 @@ export const RUNBOOK_CEILING = 381000;
 // ceiling. The paragraph was sized to the byte instead, which is also why agt-253's and
 // agt-525-tail-push.test.mjs's own copies of this number needed no edit. THREE files pin it; that is
 // two homes too many for one fact (agt-175) and is reported as this ship's residue, not fixed here.
-export const BYTES_AT_SHIP = 361798;   // 380985 -> 380843 (AGT-391: step 7's full-suite baseline capture -- its line, fence and 7a line -- became one related-set line, and 7a runs related-tests.js and passes --related=; agt-253's pin moved in the same commit)
+// AGT-576 (v7.0.1180): re-pinned 361798 -> 362848 in the same commit as the runbook edit -- step 9's
+// tail-4 gains the paragraph that tells a cycle the stop hook's commit-and-push message is expected on
+// the dirty pair AGT-525 leaves by design (+1050 B, measured with wc -c, 18131 B under agt-138's
+// ratchet). The kickoff declared 362856 for the same verbatim paragraph; it measures 362848, so the
+// measured value is pinned per the kickoff's own tolerance clause and the 8-byte gap is REPORTED.
+export const BYTES_AT_SHIP = 362848;   // 380985 -> 380843 (AGT-391: step 7's full-suite baseline capture -- its line, fence and 7a line -- became one related-set line, and 7a runs related-tests.js and passes --related=; agt-253's pin moved in the same commit)
 export const HEADER_STAMPS = 5;
 
 // The column, and the eight names the validator now accepts.
