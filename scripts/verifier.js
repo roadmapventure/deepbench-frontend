@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1167 | scripts/verifier.js | AGT-790 -- a local gate names the ticket's own test.
 // DeepBench v7.0.1139 | scripts/verifier.js | AGT-612 -- a verdict names its not-run parts.
 // DeepBench v7.0.1128 | scripts/verifier.js | AGT-790 -- a green gate's detail leads with its pass count and not-run notice.
 // DeepBench v7.0.1127 | scripts/verifier.js | AGT-822 -- a re-graded gate line states the count of tests its CI job ran, or its absence.
@@ -2349,7 +2350,7 @@ export async function runGate(gate, repoRoot, env = process.env) {
   const fails = gate.key === "regression"
     ? failingTestsFrom(`${res.stdout || ""}\n${res.stderr || ""}`)
     : null;
-  return { status, fails, notRunParts: suite ? notRunClaimsFrom(`${res.stdout || ""}\n${res.stderr || ""}`) : null, arms: fails ? failingArmsFrom(`${res.stdout || ""}\n${res.stderr || ""}`) : null, detail: `exit ${res.status === null ? "signal " + res.signal : res.status}${tail ? " -- " + tail.slice(0, DETAIL_CAP) : ""}` };
+  return { status, fails, suiteOutput: suite ? `${res.stdout || ""}\n${res.stderr || ""}` : null, notRunParts: suite ? notRunClaimsFrom(`${res.stdout || ""}\n${res.stderr || ""}`) : null, arms: fails ? failingArmsFrom(`${res.stdout || ""}\n${res.stderr || ""}`) : null, detail: `exit ${res.status === null ? "signal " + res.signal : res.status}${tail ? " -- " + tail.slice(0, DETAIL_CAP) : ""}` };
 }
 
 // ---------------------------------------------------------------------------
@@ -3877,6 +3878,24 @@ async function regradeBranch({ repoRoot, ticket, cycleId, version, dryRun }) {
     prose: `${prose}\n  recorded as runner_verdicts ${ins.rowId}\n  ship decision: ${shipId ?? "(none returned)"} -- its window closes through the tail's ordinary sweep.` });
 }
 
+// AGT-790 (a): the ticket's own test and what THIS local run did with it. Pure. run-all.js prints its
+// line for a file AFTER that file's output, so the LAST wins; a run that never reached it prints none.
+// The `-` after the id is load-bearing, or AGT-79 claims AGT-790's file.
+export function ownTestRunLine(ticket, suite, output) {
+  const id = String(ticket ?? "").trim();
+  if (!id) return "";
+  const head = `own test (${id}): `;
+  if (!Array.isArray(suite)) return head + "NOT MEASURED -- tests/regression could not be listed";
+  const own = suite.filter(n => n.toLowerCase().startsWith(`${id.toLowerCase()}-`)).sort();
+  if (!own.length) return head + "NONE -- no tests/regression file is named for this ticket";
+  const s = {};
+  for (const raw of String(output ?? "").split("\n")) {
+    const m = /^\s*\[(PASS|FAIL|NOT RUN)\]\s+(\S+\.m?js)(\s|$)/.exec(raw);
+    if (m) s[m[2]] = m[1];
+  }
+  return head + own.map(n => `${n} [${s[n] ?? "NOT IN THIS RUN"}]`).join(", ");
+}
+
 // ---- FEATURE: AGT-609 -- ONE GRADING PATH, CALLED BY EVERY LANE THAT GRADES A DELIVERY. ------
 //
 // THE WHOLE SPAN main() USED TO HOLD INLINE, MOVED AND NOT REWRITTEN. Coverage refusal -> the three
@@ -3903,7 +3922,7 @@ async function regradeBranch({ repoRoot, ticket, cycleId, version, dryRun }) {
 // Returns `{ coverage }` ALONE when the baseline does not cover the graded set: that is a cannot-run,
 // and what the caller does about it (7a exits 2 and records nothing) is the caller's exit-code
 // vocabulary, not this function's. Otherwise `coverage` is null and the seven graded facts are set.
-export async function gradeDelivery({ repoRoot, regressionRoot = repoRoot, cycleId, baselineRead, graded,
+export async function gradeDelivery({ repoRoot, regressionRoot = repoRoot, cycleId, baselineRead, graded, ticket = null,
   only = null, fallbackNote = null, declared = null, run = runGate, slot = withTestSlot }) {
   const coverage = baselineCoverageFinding({
     measured: baselineRead.measured,
@@ -3938,6 +3957,13 @@ export async function gradeDelivery({ repoRoot, regressionRoot = repoRoot, cycle
     if (r.fails) gateFails[gate.key] = r.fails;
     if (r.arms) postArms = r.arms;
     if (r.notRunParts) notRunParts = r.notRunParts;
+    // AGT-790 (a): the gate text names whether the TICKET'S OWN test was in THIS local run.
+    if (r.suiteOutput && ticket) {
+      let listed = null;
+      try { listed = suiteTests(regressionRoot); } catch { listed = null; }
+      const own = ownTestRunLine(ticket, listed, r.suiteOutput);
+      if (own) gateDetail.regression = `${gateDetail.regression} | ${own}`;
+    }
   }
 
   // AGT-698
@@ -4638,6 +4664,7 @@ async function main() {
     only: relatedPath ? { path: relatedPath, names: relatedRead?.fallback ? relatedRead.names : null } : null,
     fallbackNote: relatedRead?.fallback ?? null,
     declared: baselineDecision.declared ? { reason: baselineDecision.declared, source: baselineDecision.source } : null,
+    ticket,
   });
   const coverage = graded.coverage;
   if (coverage) {

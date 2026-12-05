@@ -1,3 +1,4 @@
+// DeepBench v7.0.1167 | tests/regression/agt-790-gate-text-names-its-run.test.mjs | AGT-790 -- arms I-K.
 // DeepBench v7.0.1128 | tests/regression/agt-790-gate-text-names-its-run.test.mjs | AGT-790 -- arms E-H: the green arm.
 // DeepBench v7.0.1126 | tests/regression/agt-790-gate-text-names-its-run.test.mjs | AGT-790
 //
@@ -31,6 +32,8 @@
 // PURE AND READ-ONLY: no network, no credentials, no database, no model call, no writes.
 
 import assert from "node:assert/strict";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { selfRun } from "./_lib/self-run.js";
 import {
   summarizeGateOutput,
@@ -38,7 +41,11 @@ import {
   selfCertificationBlock,
   SELF_CERTIFYING_PATHS,
   SELF_CERTIFYING_CI_FILES,
+  ownTestRunLine,
+  suiteTests,
 } from "../../scripts/verifier.js";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 const sum = summarizeGateOutput;
 
@@ -138,6 +145,51 @@ async function run() {
   assert.equal(sum({ stdout: [P1, GP].join("\n"), stderr: "" }), GP + " | [PASS] a.test.mjs",
     "a green run that declared nothing not-run leads with its pass count and adds no stray separator");
 
+  // --- (I)-(K) THE OWN-TEST CLAUSE: which of THIS run's lines the ticket's own test got ---------
+  //
+  // (I) IS THE ID FENCE ON A LIVE PAIR, not a fixture one. `agt-79-ticket-owner.test.mjs` and
+  // `agt-790-gate-text-names-its-run.test.mjs` both sit in tests/regression right now, so a
+  // prefix match without the trailing `-` hands AGT-79 this very file's result -- and the control
+  // measures that collision rather than asserting it is impossible. (I) also fixes the
+  // LAST-LINE-WINS rule: OUT prints a [NOT RUN] PART line for this file BEFORE its [PASS] file
+  // line, which is run-all.js's real order, and the clause must report [PASS].
+  const OWN790 = "agt-790-gate-text-names-its-run.test.mjs";
+  const OWN79 = "agt-79-ticket-owner.test.mjs";
+  const SUITE = [OWN79, OWN790, "SES-181-verifier.js"];
+  const OUT = [
+    `  [NOT RUN] ${OWN790} part W -- transport: x`,
+    `  [PASS] ${OWN790}`,
+    `  [FAIL] ${OWN79} -- 1 arm(s) failed:`,
+    "  [NOT RUN] regression suite -- transport: x",
+  ].join("\n");
+
+  const live = suiteTests(ROOT);
+  assert.ok(live.includes(OWN790) && live.includes(OWN79),
+    "the id fence is measured on a LIVE pair: both files must be in tests/regression for (I) to mean anything");
+  assert.equal(ownTestRunLine("AGT-79", SUITE, OUT), `own test (AGT-79): ${OWN79} [FAIL]`,
+    "AGT-79 gets ITS own test's result, never AGT-790's -- the `-` after the id is the fence");
+  assert.equal(ownTestRunLine("AGT-790", SUITE, OUT), `own test (AGT-790): ${OWN790} [PASS]`,
+    "the LAST line for a file wins: the [NOT RUN] part line came first, the [PASS] file line is the run's answer");
+  assert.equal(SUITE.filter(n => n.toLowerCase().startsWith("agt-79")).length, 2,
+    "control: a hyphen-less prefix claims BOTH files, which is the collision the `-` exists to stop");
+
+  // (J) a file the run never printed is NOT IN THIS RUN, and a file the run declared not-run says so.
+  assert.equal(ownTestRunLine("AGT-790", SUITE, ""), `own test (AGT-790): ${OWN790} [NOT IN THIS RUN]`,
+    "a run whose output never names the own test must say so -- silence is not a pass");
+  assert.equal(ownTestRunLine("AGT-790", SUITE, "  [NOT RUN] " + OWN790 + " -- transport: no slot"),
+    `own test (AGT-790): ${OWN790} [NOT RUN]`,
+    "a declared not-run is reported as NOT RUN, distinct from a file the run never reached");
+
+  // (K) no own test, no listing, no ticket -- three different answers, none of them a false green.
+  assert.equal(ownTestRunLine("AGT-999", SUITE, OUT),
+    "own test (AGT-999): NONE -- no tests/regression file is named for this ticket",
+    "a ticket with no own test says NONE: the 9 of 47 rows that carried nothing now carry this");
+  assert.equal(ownTestRunLine("AGT-790", null, OUT),
+    "own test (AGT-790): NOT MEASURED -- tests/regression could not be listed",
+    "an unlistable tree is NOT MEASURED, never NONE -- a failed listing must not read as a missing test");
+  assert.equal(ownTestRunLine("", SUITE, OUT), "",
+    "no ticket, no clause -- the gate text gains nothing rather than an empty parenthesis");
+
   // --- (D) the CI gate is in its own constant, and it cannot take the auto-done bar --------------
   assert.deepEqual(SELF_CERTIFYING_CI_FILES, [".github/workflows/ci.yml", "scripts/ci-new-reds.js"],
     "the CI half of the verification is these two files");
@@ -164,7 +216,10 @@ async function run() {
     "untouched, and three near-miss paths stay unblocked; (E)-(H) a green detail LEADS with its " +
     "pass count and not-run notice -- the cap cuts the tail (E), stderr lines follow rather than " +
     "replace the counts (F), an over-long notice falls back to its count clause (G), a notice-less " +
-    "run adds nothing (H), each against the retired last-three form as its control.");
+    "run adds nothing (H), each against the retired last-three form as its control; (I)-(K) the " +
+    "own-test clause names the ticket's own test and what THIS run did with it -- the id fence on " +
+    "the live agt-79/agt-790 pair with last-line-wins (I), NOT IN THIS RUN vs NOT RUN (J), and " +
+    "NONE / NOT MEASURED / no-clause as three distinct answers (K).");
 }
 
 export default run;
