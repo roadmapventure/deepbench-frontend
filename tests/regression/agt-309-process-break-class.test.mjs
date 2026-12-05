@@ -31,11 +31,19 @@
 //      refusals fires BY ITSELF against an otherwise-clean review, both keys over an accepting
 //      project are clean, and nextLines() pairs the i-th FILING group with tickets[i].
 //   B  THE GATE CLI, live (kickoff §6.2). A fixture PAIR differing in exactly one column --
-//      `need_source` set to the cited John decision vs NULL -- must move the verdict from `build`
-//      / `agreed-ticket` to `gated` / `no-authority`, and the `judged on scope_origin alone`
-//      footnote must appear on the NULL row and NOWHERE on the cited one (H7). Then the live
-//      `AGT-309 --action=edit-active` call, which is the authority the migration's own writes run
-//      under.
+//      `need_source` set to the cited John decision vs NULL -- must move the verdict, and the
+//      `judged on scope_origin alone` footnote must appear on the NULL row and NOWHERE on the
+//      cited one (H7). Then the live `AGT-309 --action=edit-active` call, which is the authority
+//      the migration's own writes run under.
+//      REPINNED BY AGT-759 (v7.0.1164): the cited row's end of that pair is `undecided` /
+//      `change-unread` at exit 3, not `build` / `agreed-ticket` at exit 0. Nothing about THIS
+//      ticket's defect changed -- `need_source` is still read, `decision_names_ticket` is still
+//      true on the cited row and false on the bare one, and the pair still moves on one column.
+//      What moved is what a ticket-naming decision ALONE now authorises: AGT-759 split the rule's
+//      second limb into its two halves, and the half asking whether the decision names THE CHANGE
+//      is a reading no CLI can perform, so the CLI's answer is a question rather than a pass. The
+//      discriminating force of the pair is unchanged and is asserted on `clause`, which still
+//      differs between the two rows.
 //   C  THE DISCRIMINATOR, live (kickoff §6.1). The trigger and the writer, four cases, on the
 //      canonical deterministic pick of three real projects. Cases (i) and (ii) are RED on the
 //      unchanged tree -- (i) because a hand-set source still moves a discovered ticket, (ii)
@@ -426,9 +434,13 @@ async function run() {
         }
 
         const cited = gate(B1, "edit-active");
-        assert.equal(cited.status, 0,
-          `${B1} cites an UNREVERSED John decision, so edit-active is build work; got exit ${cited.status}: ${cited.stdout}${cited.stderr}`);
-        assert.ok(cited.stdout.includes("BUILD"), `and must print BUILD; got ${cited.stdout.trim()}`);
+        // AGT-759: the citation is READ (decision_names_ticket true, asserted below) and it carries
+        // the ticket half of the rule's second limb -- but the change half is unread, so the CLI
+        // answers `undecided` at exit 3 rather than passing the write through. Exit 3 prints on
+        // STDOUT, like exit 0 and unlike 1, because it is a verdict the gate reached.
+        assert.equal(cited.status, 3,
+          `${B1} cites an UNREVERSED John decision, which carries the TICKET half of the second limb only, so edit-active is undecided; got exit ${cited.status}: ${cited.stdout}${cited.stderr}`);
+        assert.ok(cited.stdout.includes("UNDECIDED"), `and must print UNDECIDED; got ${cited.stdout.trim()}`);
         assert.ok(cited.stdout.includes(` · need_source=${SRC} (unreversed John decision)`),
           `and must end with H7's need_source tag; got ${cited.stdout.trim()}`);
         assert.ok(!cited.stdout.includes("judged on scope_origin alone"),
@@ -447,7 +459,7 @@ async function run() {
         const cj = gateJson(B1, "edit-active");
         assert.equal(cj.json.decision_names_ticket, true, "--json must carry decision_names_ticket true");
         assert.equal(cj.json.need_source, SRC, "--json must carry the need_source it read");
-        assert.equal(cj.json.clause, "agreed-ticket", "and the clause that fired must be the authority one");
+        assert.equal(cj.json.clause, "change-unread", "and the clause that fired must be the unread-change half of the authority limb (AGT-759)");
         const bj = gateJson(B2, "edit-active");
         assert.equal(bj.json.decision_names_ticket, false, "--json on the source-less row must carry false");
         assert.equal(bj.json.need_source, null, "and a null need_source");
@@ -472,10 +484,10 @@ async function run() {
 
       // The live call the migration's own agent-row writes run under (kickoff §6.2).
       const live = spawnSync(process.execPath, [GATE, "--ticket=AGT-309", "--action=edit-active", "--json"], { encoding: "utf8" });
-      assert.equal(live.status, 0,
-        `AGT-309 --action=edit-active must answer build; got exit ${live.status}: ${live.stdout}${live.stderr}`);
+      assert.equal(live.status, 3,
+        `AGT-309 --action=edit-active must answer undecided; got exit ${live.status}: ${live.stdout}${live.stderr}`);
       const lj = JSON.parse(live.stdout.trim());
-      assert.equal(lj.verdict, "build", "AGT-309's own row carries the authority");
+      assert.equal(lj.verdict, "undecided", "AGT-309's own row carries the ticket half of the authority and no reading of the change half (AGT-759)");
       assert.equal(lj.need_source, SRC, "and it is the cited John decision");
       assert.equal(lj.decision_names_ticket, true, "read unreversed, live, this run");
       console.log(`    [AGT-309 arm B] list epic ${LIST_EPIC}, backlog_items ${before} before and after`);
