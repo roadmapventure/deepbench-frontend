@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1175 | scripts/ticket-owner.js | AGT-514 -- check 6 keeps John's stop.
 // DeepBench v7.0.1100 | scripts/ticket-owner.js | AGT-596 -- premise delivered.
 // DeepBench v7.0.1082 | scripts/ticket-owner.js | AGT-618 -- CHECK 15, `holding-aged`: A GRADED TICKET AGEING IN A CAPTURE PROJECT IS WORK NOBODY PLACED. The fourteen above read the row's own columns and the pick's own answer; none of them asks WHERE the row is sitting, so a ticket Victoria has already graded can rest in `dev-mgr-findings` (a `planned` project, capture-only, nothing builds out of it) for months and no line on this board says so -- 56 such rows over fourteen days, measured 2026-11-11. The check joins each live row to its epic's project and files JUDGMENT, never a fix: placing a ticket in an executing project is the Governance Architect's review call (AGT-280's traceable need, AGT-618's `need_source` and `home`), and no cell here is the census's to write. The predicate is all four clauses -- live, `need_score >= HOLDING_MIN_SCORE`, the project `planned`, and filed (or created) more than HOLDING_DAYS ago -- and a board with no `epics` read asks it nothing rather than guessing at a placement. THE SLUG SHIPS AFTER ITS CONSTRAINT, AGAIN: docs/design/agt-618-holding-aged-slug.sql widens ticket_owner_findings_check_slug_check to fifteen and lands BEFORE this file reaches dev, or the night's one-array ledger POST answers 23514 and loses the whole night.
 // DeepBench v7.0.972 | scripts/ticket-owner.js | AGT-614 -- CHECK 14, `pick-blocked-field`: THE OWNER GROOMS WHAT WOULD KEEP A TICKET OUT OF THE PICK. None of the thirteen read `scope_rationale`, `need_source` or the queue, so AGT-608/609/610 sat skipped for "no scope rationale (post-cut, M5-03)" and nothing on this board said so (John, decision 087d79ae, 2026-11-06: groomed every run, over the whole board). The check asks `public.pick_exclusions()` -- the pick's ONE predicate, never a second copy of it -- and files only its missing-FIELD reasons: (a) no scope rationale with a `john:runner_decisions:` / `john:runner_directives:` need_source whose row was read is DERIVABLE, `fix: {scope_rationale}` = a COPY of John's recorded words (scopeRationaleCopy, cut at SCOPE_RATIONALE_CAP), never an invented rationale; (b) no copyable source is JUDGMENT for the Governance Architect; (c) no queue number is JUDGMENT naming recompute_backlog_queue(). Not scored / project / claims / cards / blocked-by / grade are not fields and not this check's (a grade is Victoria's, AGT-613). Like check 13 it is JUDGED-ONLY: an unjudged night writes no rationale (planWrites' JUDGED_ONLY), and a refusal files a ledger row, never a removal proposal. THE SLUG SHIPS AFTER ITS CONSTRAINT AGAIN: docs/design/agt-614-pick-blocked-slug.sql widens ticket_owner_findings_check_slug_check to fourteen and must land BEFORE this file reaches dev, or the night's one-array ledger POST answers 23514 and loses the whole night.
@@ -174,6 +175,10 @@ import { decideStatus } from "./settle-ship.js";
 // runs its CLI only as a process entry point, and ingestFindings() takes its transports as
 // arguments, so nothing here reads process.env on import.
 import { ingestFindings, isoWeek } from "./audit-ledger.js";
+// AGT-514: the stop prefix `scripts/run-project.js` already claims against, read from the one
+// shared declaration rather than re-spelled here (D1). Import-safe by the same contract as the
+// imports above -- session-db.mjs takes its env and transport as arguments and reads nothing on import.
+import { STOP_CLAIM_PREFIX } from "./lib/session-db.mjs";
 
 // --- constants (exported; the regression test asserts each one) --------------------------------
 
@@ -648,6 +653,7 @@ export function classifyBoard(board, { now, rate, retired } = {}) {
   const backlog = {
     quote_prefence: 0, size_prefence: 0, cost_prefence: 0,
     verdict_prefence: 0, unrevalidated_30d: 0, attended_actual_null: 0,
+    claim_stop_fenced: 0,
     // The drain's two halves of tonight, beside the population count the fences line already carried.
     unrevalidated_batch: revalidation.batch.length,
     unrevalidated_carried: revalidation.carried.length,
@@ -732,7 +738,10 @@ export function classifyBoard(board, { now, rate, retired } = {}) {
     // 6 claim-expired -- a claim older than 24 h whose holder is not a running cycle. Checking the
     // holder against openCycles is what keeps a long but LIVE cycle's claim off this list.
     if (live && row.claimed_by != null && ts(row.claimed_at) < H24 && !liveCycles.has(row.claimed_by)) {
-      file(row, "claim-expired", "derivable",
+      // AGT-514: no elapsed time frees a stop John placed (AGT-482 decision 23, pattern:166).
+      // Counted, never filed: a finding here would re-propose the clear every night.
+      if (String(row.claimed_by).startsWith(STOP_CLAIM_PREFIX)) backlog.claim_stop_fenced++;
+      else file(row, "claim-expired", "derivable",
         `claimed_by reads ${row.claimed_by} with claimed_at ${row.claimed_at}, past 24 hours, and no open cycle holds that id.`,
         { claimed_by: null, claimed_at: null });
     }
@@ -955,6 +964,17 @@ export function censusLine(result) {
   return `${c.rows} rows · ${c.findings} findings (${c.derivable} derivable · ${c.judgment} judgment)` +
     ` · behind the fences: quote ${b.quote_prefence} · size ${b.size_prefence} · cost ${b.cost_prefence}` +
     ` · verdict ${b.verdict_prefence} · unrevalidated>30d ${b.unrevalidated_30d} · attended-actual null ${b.attended_actual_null}` +
+    // AGT-514: what the night DECLINED to clear, beside the other counted-never-filed numbers.
+    // A stop fenced out of `claim-expired` and reported nowhere would be indistinguishable on
+    // John's brief from a board whose claims had all been cleared.
+    //
+    // IT SITS HERE AND NOT AFTER ` · revalidation`, which is where the kickoff's F4 put it:
+    // tests/regression/agt-166-board-burn-down.test.mjs:462 pins the live headline with
+    // / · revalidation ... · retired ...$/, so those two segments must stay ADJACENT and last.
+    // Nothing can be inserted between them, and nothing can follow `retired` either (agt-169's
+    // three `endsWith` pins). This slot is the only one that moves a single pin, and the fences
+    // block is where this number belongs anyway -- like them it is counted, never flagged.
+    ` · John stops fenced ${b.claim_stop_fenced}` +
     // AGT-166 slice 2: the drain's depth, in the one string the nightly cycle row carries verbatim.
     // The population and NOT the remainder after tonight -- two consecutive nights printing the same
     // number is the revisit trigger, and a number that shrank by the batch size whether or not the

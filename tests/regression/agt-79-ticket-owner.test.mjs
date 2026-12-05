@@ -1,3 +1,4 @@
+// DeepBench v7.0.1175 | tests/regression/agt-79-ticket-owner.test.mjs | AGT-514 -- the census line's new `John stops fenced` segment, repinned.
 // DeepBench v7.0.1082 | tests/regression/agt-79-ticket-owner.test.mjs | AGT-618 -- NEW PART Q: CHECK
 // 15, `holding-aged`, through the REAL classifyBoard / planWrites. ONE graded row ageing in a
 // `planned` project files exactly ONE judgment finding naming that project, and then SEVEN one-variable
@@ -345,6 +346,9 @@ async function main() {
     quote_prefence: 1, size_prefence: 1, cost_prefence: 1,
     verdict_prefence: 1, unrevalidated_30d: 1, attended_actual_null: 2,
     unrevalidated_batch: 1, unrevalidated_carried: 0,
+    // AGT-514: check 6's fenced count. Zero here on purpose -- QA-79-07's expired claim is an
+    // ORDINARY dead holder, so it is still filed, and this reads 0 rather than fencing it.
+    claim_stop_fenced: 0,
     // AGT-169: the retirement counter is part of the backlog block now, and empty under
     // NO_RETIREMENT. Asserted whole rather than key by key -- an unexpected key here is a check
     // that stopped filing without anyone saying so.
@@ -626,6 +630,8 @@ async function main() {
   assert.ok(text.startsWith(
     "ticket-owner census 2026-09-13T02:00:00Z: 14 rows · 13 findings (4 derivable · 9 judgment)" +
     " · behind the fences: quote 1 · size 1 · cost 1 · verdict 1 · unrevalidated>30d 1 · attended-actual null 2" +
+    // AGT-514: check 6's fenced count, beside the other counted-never-filed numbers.
+    " · John stops fenced 0" +
     " · revalidation 1 left (batch 1, carried 0)"),
     `the census headline is not the agreed line:\n${text.split("\n")[0]}`);
   assert.ok(text.endsWith("\n"), "the census ends with a newline");
