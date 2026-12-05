@@ -73,6 +73,18 @@ checkout. For git, use `git -C "<worktree-path>" <command>`.
 If this session spawns any sub-agent, state that absolute worktree path verbatim in the sub-agent's
 prompt (CLAUDE.md hard rule — a sub-agent given a bare task defaults to the shared checkout).
 
+### 1d. Open the dev deployment in your browser
+
+A browser navigation to the dev deployment gets a **302** to `vercel.com/sso-api` — the automation
+bypass is a request header and a navigation sets no headers. The sanctioned entry is one script,
+never a hand-built URL: `node scripts/dev-browser-pass.js --path=<route> [--create-agent] --json`.
+It reads `$VERCEL_AUTOMATION_BYPASS_SECRET` by name (step 1b; never paste it, never into a file),
+navigates once with `x-vercel-set-bypass-cookie=true` so Vercel sets the `_vercel_jwt` cookie, then
+re-navigates to the clean route and reads it on that cookie alone. Exit **2** is NOT MEASURED (no
+secret, no `playwright`) and never a pass; the steps live in the script's own header. Fallback for
+a change needing no serverless behaviour: the vite proxy `AGT-363` cites as `docs/SESSIONS.md:105`,
+live at `:117` today — but prefer the local dev server (`SES-39`).
+
 ### 2. Create your inflight file — right after the worktree, not later
 
 `open-session.js` step 6 creates `inflight/<short-session-name>.md` and step 7 stages it. **(Repo
