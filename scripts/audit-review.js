@@ -1,3 +1,11 @@
+// DeepBench v7.0.1172 | scripts/audit-review.js | AGT-862 -- THE CHECKLIST EDIT IS ONE REPLACEMENT
+// PAIR. The two review-intent rows now ask for old_text (the passage as the field reads today, exactly
+// once in it) + new_text (what replaces it) instead of the whole field, because au-behavior.method is
+// 12,119 characters against new_text's 12,000 cap -- the one checklist row the audit's checks live in
+// could not be edited at all. public.apply_audit_review() is UNCHANGED (it reads `e ->> 'new_text'` and
+// writes the whole field): spliceOnce() splices the pair HERE, against the same context `checklist` text
+// old_text was quoted from, and old_text is never sent. validateReview() gains three refusals of its
+// own -- missing old_text, two edits on one slug+field, and an old_text that does not occur exactly once.
 // DeepBench v7.0.1114 | scripts/audit-review.js | AGT-371 -- the filing door ranks every finding against the whole live board and refuses a filing group that has not ruled on the first candidate.
 // DeepBench v7.0.936 | scripts/audit-review.js | AGT-528 -- the dedup list ships ticket HEADS
 // (backlog_id, title, status): the title is the key the ticket measured, and a body is read on
@@ -241,6 +249,17 @@ export const NOTHING_TO_REVIEW = "no open or carried findings — no Dev Manager
 export const TICKET_BODY_DOOR = "node scripts/audit-review.js --ticket=<ID>[,<ID>...]";
 // AGT-86 §11(5): the checklist rows the manager may edit. au-identity and au-guardrails are John's.
 export const EDITABLE_SLUG = /^au-(behavior|knowledge-homes|[a-z-]+-intent)$/;
+// AGT-862: the one splice. `old_text` must occur EXACTLY once in the field as it reads today -- zero is a
+// passage quoted from somewhere else (or a field edited since the context was written) and two is an
+// ambiguous edit; both refuse rather than guess. The `--apply` door calls this to build the whole field
+// the unchanged function still expects.
+export function spliceOnce(current, oldText, newText) {
+  const s = String(current ?? "");
+  const n = s.split(oldText).length - 1;                        // literal count, never a regex
+  if (n !== 1) throw new Error(`old_text occurs ${n} times, want 1`);
+  const i = s.indexOf(oldText);
+  return s.slice(0, i) + newText + s.slice(i + oldText.length); // slice, not replace: `$&` stays literal
+}
 // AGT-239 D4: what is broken outranks what is stuck, which outranks everything else.
 export const FAMILY_RANK = Object.freeze({ service: 0, blocked: 1 });
 export const SCOPES = Object.freeze(["outcomes", "weekly"]);
@@ -442,7 +461,10 @@ export function validateReview(review, worklist, week, checklist, routes, projec
     if (!Array.isArray(edits)) {
       refusals.push("checklist_edits must be an array");
     } else {
-      const known = Array.isArray(checklist) ? new Set(checklist.map(c => String(c.skill_slug))) : null;
+      // AGT-862: a Map, not a Set -- `known.has()` reads exactly as before, and the row it holds is the
+      // text `old_text` was quoted from, which clause (vii) below counts against.
+      const known = Array.isArray(checklist) ? new Map(checklist.map(c => [String(c.skill_slug), c])) : null;
+      const seenPair = new Set();
       for (const e of edits) {
         const slug = e && typeof e === "object" ? e.skill_slug : undefined;
         const field = e && typeof e === "object" ? e.field : undefined;
@@ -455,7 +477,22 @@ export function validateReview(review, worklist, week, checklist, routes, projec
           refusals.push(`checklist edit field ${field === undefined || field === null ? "<NULL>" : field} must be method or objective`);
         } else if (blank(e.new_text) || blank(e.reason)) {
           refusals.push(`checklist edit to ${shown} needs new_text and reason`);
+        // AGT-862 -- (v), (vi) and (vii) are the CLIENT's OWN rules, not a mirror of the function.
+        // public.apply_audit_review() is unchanged and reads `e ->> 'new_text'` only: it never sees
+        // old_text, so it can neither require it nor count it, and arm R of
+        // tests/regression/agt-86i-learning-loop.test.mjs grades the unchanged function's FIRST refusal
+        // (the four shapes above), never these three. The splice happens here, so the pair's rules are
+        // here -- and a refusal means nothing is sent.
+        } else if (blank(e.old_text)) {
+          refusals.push(`checklist edit to ${shown} needs old_text (AGT-862)`);
+        } else if (seenPair.has(`${String(slug)}.${String(field)}`)) {
+          refusals.push(`checklist edit to ${shown} repeats ${field} (AGT-862)`);
+        } else if (known && typeof (known.get(String(slug)) || {})[field] === "string"
+                   && String((known.get(String(slug)) || {})[field]).split(String(e.old_text)).length - 1 !== 1) {
+          const n = String((known.get(String(slug)) || {})[field]).split(String(e.old_text)).length - 1;
+          refusals.push(`checklist edit to ${shown} old_text occurs ${n} times, want 1 (AGT-862)`);
         }
+        seenPair.add(`${String(slug)}.${String(field)}`);
       }
     }
   }
@@ -773,7 +810,14 @@ async function apply(args) {
   const { base, key } = creds();
   const review = {
     groups: answer.groups, summary_for_john: answer.summary_for_john, patterns_applied: answer.patterns_applied,
-    checklist_edits: answer.checklist_edits ?? [],
+    // AGT-862: the manager answers with a replacement pair; the unchanged function still takes the WHOLE
+    // field, so the pair is spliced HERE -- against that row's `field` in the context `checklist`, which
+    // is the text old_text was quoted from. old_text itself is never sent.
+    checklist_edits: (answer.checklist_edits ?? []).map(e => {
+      const row = (Array.isArray(ctx.checklist) ? ctx.checklist : []).find(c => String(c.skill_slug) === String(e.skill_slug));
+      const ctxField = row ? row[e.field] : undefined;
+      return { skill_slug: e.skill_slug, field: e.field, reason: e.reason, new_text: spliceOnce(ctxField, e.old_text, e.new_text) };
+    }),
   };
   // AGT-239: the context's scope rides to the function; absent means weekly (all), as before.
   if (SCOPES.includes(ctx.scope)) review.scope = ctx.scope;

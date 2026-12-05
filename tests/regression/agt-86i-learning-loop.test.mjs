@@ -1,3 +1,12 @@
+// DeepBench v7.0.1172 | tests/regression/agt-86i-learning-loop.test.mjs | AGT-862 -- THE CHECKLIST EDIT
+// IS ONE REPLACEMENT PAIR. Every EDIT_SHAPES edit now carries old_text, so arm R still grades the
+// UNCHANGED function's first refusal (it never sees old_text) while arm D grades the client's three new
+// ones -- missing old_text, a repeated slug+field, an old_text not occurring exactly once -- and a
+// spliceOnce round-trip. Arm I reads BOTH rows that carry the contract (dm-audit-review-intent and
+// ga-review-intent): the five required keys, old_text's 12,000 cap, the pair clause once and the
+// whole-field clause gone. New live arm Z proves the point of the ticket on the live au-behavior.method:
+// 12,119 characters is unsubmittable as a whole field, and a pair a few hundred characters long splices
+// to the same result byte for byte.
 // DeepBench v7.0.1075 | tests/regression/agt-86i-learning-loop.test.mjs | AGT-571 slice 1 -- arm R edit refusals grades its own key.
 // DeepBench v7.0.554 | tests/regression/agt-86i-learning-loop.test.mjs | AGT-86 slice 9b -- the manager
 // ACTS: apply_audit_review() takes p_review.checklist_edits (migration `agt86_s9b_checklist_edits`), the
@@ -79,14 +88,21 @@ const probeReview = edits => ({
 });
 const JOHNS = s => `checklist edit to ${s} refused: only au-behavior, au-knowledge-homes and au-*-intent rows are the manager's; au-identity and au-guardrails are John's (AGT-86 section 11(5))`;
 // [edit, expected first refusal (null = the edit is admitted; the group rule stops the call)]
+// AGT-862: every shape carries old_text, because that is the shape the two intent rows now ask for. The
+// first four keep their exact first refusal and the fifth stays admitted -- the function never reads
+// old_text, so an added key can change neither.
 const EDIT_SHAPES = [
-  [{ skill_slug: "au-identity", field: "method", new_text: "x", reason: "qa" }, JOHNS("au-identity")],
-  [{ skill_slug: "au-guardrails", field: "method", new_text: "x", reason: "qa" }, JOHNS("au-guardrails")],
-  [{ skill_slug: "dm-behavior", field: "method", new_text: "x", reason: "qa" }, JOHNS("dm-behavior")],
-  [{ skill_slug: "au-knowledge-homes", field: "traits", new_text: "x", reason: "qa" }, "checklist edit field traits must be method or objective"],
-  [{ skill_slug: "au-knowledge-homes", field: "objective", new_text: "x", reason: "qa" }, null],
+  [{ skill_slug: "au-identity", field: "method", old_text: "y", new_text: "x", reason: "qa" }, JOHNS("au-identity")],
+  [{ skill_slug: "au-guardrails", field: "method", old_text: "y", new_text: "x", reason: "qa" }, JOHNS("au-guardrails")],
+  [{ skill_slug: "dm-behavior", field: "method", old_text: "y", new_text: "x", reason: "qa" }, JOHNS("dm-behavior")],
+  [{ skill_slug: "au-knowledge-homes", field: "traits", old_text: "y", new_text: "x", reason: "qa" }, "checklist edit field traits must be method or objective"],
+  [{ skill_slug: "au-knowledge-homes", field: "objective", old_text: "y", new_text: "x", reason: "qa" }, null],
 ];
 const INTENT_ID = "a6d3568f-3a39-44ff-a2b9-0aa62035281e";
+// AGT-862: the pair clause the two rows now carry, and the whole-field clause it replaced.
+const PAIR_CLAUSE = "old_text (the exact passage as that field reads today; it must occur exactly once), new_text (what replaces it)";
+const WHOLE_FIELD_CLAUSE = "new_text (the WHOLE field as it should read after the edit, never a fragment)";
+const countIn = (hay, needle) => String(hay).split(needle).length - 1;
 
 async function rpc(url, key, body) {
   const res = await fetch(`${url}/rest/v1/rpc/apply_audit_review`, {
@@ -196,6 +212,38 @@ async function run() {
     assert.equal(missing.refusals[0], "checklist edit names no skill_profiles row au-nope-intent", "row check when the checklist is known");
     assert.deepEqual(["au-behavior", "au-knowledge-homes", "au-board-intent", "au-identity", "au-guardrails", "dm-behavior"].map(s => EDITABLE_SLUG.test(s)),
       [true, true, true, false, false, false], "the allowlist admits exactly the manager's rows");
+
+    // AGT-862. The three CLIENT refusals, verbatim -- the function reads `e ->> 'new_text'` only, so
+    // these are not a mirror and arm R does not grade them. All three are admitted on the tree before
+    // the change (and spliceOnce is not exported at all, so the round-trip below throws on import).
+    const { spliceOnce } = await loadScript();
+    assert.equal(typeof spliceOnce, "function", "spliceOnce is exported (AGT-862)");
+    const noOld = validateReview(probeReview([{ skill_slug: "au-behavior", field: "method", new_text: "x", reason: "qa" }]), []);
+    assert.equal(noOld.refusals[0], "checklist edit to au-behavior needs old_text (AGT-862)");
+    const twice = validateReview(probeReview([
+      { skill_slug: "au-behavior", field: "method", old_text: "a", new_text: "x", reason: "qa" },
+      { skill_slug: "au-behavior", field: "method", old_text: "a", new_text: "z", reason: "qa" },
+    ]), []);
+    assert.equal(twice.refusals[0], "checklist edit to au-behavior repeats method (AGT-862)");
+    const sameSlugOtherField = validateReview(probeReview([
+      { skill_slug: "au-behavior", field: "method", old_text: "a", new_text: "x", reason: "qa" },
+      { skill_slug: "au-behavior", field: "objective", old_text: "a", new_text: "z", reason: "qa" },
+    ]), []);
+    assert.ok(!sameSlugOtherField.refusals.some(r => /repeats/.test(r)), "control: one edit per field is not a repeat");
+    const fixture = [{ skill_slug: "au-behavior", method: "aXbXc", objective: "only once here" }];
+    const twoHits = validateReview(probeReview([{ skill_slug: "au-behavior", field: "method", old_text: "X", new_text: "y", reason: "qa" }]), [], undefined, fixture);
+    assert.equal(twoHits.refusals[0], "checklist edit to au-behavior old_text occurs 2 times, want 1 (AGT-862)");
+    const noHits = validateReview(probeReview([{ skill_slug: "au-behavior", field: "method", old_text: "zz", new_text: "y", reason: "qa" }]), [], undefined, fixture);
+    assert.equal(noHits.refusals[0], "checklist edit to au-behavior old_text occurs 0 times, want 1 (AGT-862)");
+    const oneHit = validateReview(probeReview([{ skill_slug: "au-behavior", field: "method", old_text: "aX", new_text: "y", reason: "qa" }]), [], undefined, fixture);
+    assert.ok(!oneHit.refusals.some(r => /checklist edit/.test(r)), `control: an old_text occurring once is admitted; got ${JSON.stringify(oneHit.refusals)}`);
+
+    // The round-trip: the pair carries the same field the whole-field form would have sent.
+    assert.equal(spliceOnce("aXbXc".replace("X", "-"), "-", "X"), "aXbXc", "splice puts the passage back");
+    assert.equal(spliceOnce("one two three", "two", "TWO"), "one TWO three");
+    assert.equal(spliceOnce("a b", "b", "$&"), "a $&", "a literal $& survives -- slice, never replace");
+    assert.throws(() => spliceOnce("aXbXc", "X", "y"), /old_text occurs 2 times, want 1/, "two occurrences refuse");
+    assert.throws(() => spliceOnce("abc", "zz", "y"), /old_text occurs 0 times, want 1/, "no occurrence refuses");
   });
 
   // --- C. controls (no DB) -------------------------------------------------------------------------
@@ -215,8 +263,8 @@ async function run() {
   });
 
   if (!url || !key) {
-    notRun("AGT-86i live arms (V, P)",
-      "SUPABASE_URL + SUPABASE_SERVICE_KEY absent -- the audit_check_scorecard view, its grants and the live --prepare scorecard are unverified here. Credentialed run: STANDARDS.md Section 2 rule 5");
+    notRun("AGT-86i live arms (V, P, R, I, P2, Z)",
+      "SUPABASE_URL + SUPABASE_SERVICE_KEY absent -- the audit_check_scorecard view, its grants, the live --prepare scorecard, both review-intent rows' replacement-pair contract and the over-cap au-behavior.method splice (AGT-862, arm Z) are unverified here. Credentialed run: STANDARDS.md Section 2 rule 5");
     if (failures.length) throw new Error(`${failures.length} arm(s) failed:\n      ${failures.join("\n      ")}`);
     return;
   }
@@ -310,10 +358,25 @@ async function run() {
     const schema = row.traits && row.traits.schema;
     const prop = schema && schema.properties && schema.properties.checklist_edits;
     assert.ok(prop, "traits.schema.properties.checklist_edits exists");
-    assert.deepEqual(prop.items.required, ["skill_slug", "field", "new_text", "reason"]);
+    // AGT-862: five keys, old_text between field and new_text, and the same 12,000 cap new_text carries.
+    assert.deepEqual(prop.items.required, ["skill_slug", "field", "old_text", "new_text", "reason"]);
+    assert.equal(prop.items.properties.old_text.maxLength, 12000, "old_text carries new_text's cap");
     assert.deepEqual(schema.required, ["groups", "summary_for_john", "patterns_applied"], "required stays the three");
     assert.match(row.method, /TIGHTEN:/);
     assert.match(row.method, /PROMOTE:/);
+
+    // AGT-862: the contract lives in BOTH review-intent rows, byte-identically -- one change, every home
+    // it has. Each must now state the pair exactly once and the whole-field clause not at all.
+    const both = await call(url, key, `skill_profiles?or=(id.eq.${INTENT_ID},slug.eq.ga-review-intent)&select=slug,method,traits&order=slug`);
+    assert.equal(both.status, 200, describe(both));
+    assert.deepEqual(both.json.map(r => r.slug), ["dm-audit-review-intent", "ga-review-intent"], "both rows read");
+    for (const r of both.json) {
+      assert.equal(countIn(r.method, PAIR_CLAUSE), 1, `${r.slug}: the pair clause sits exactly once`);
+      assert.equal(countIn(r.method, WHOLE_FIELD_CLAUSE), 0, `${r.slug}: the whole-field clause is gone`);
+      const it = r.traits.schema.properties.checklist_edits.items;
+      assert.deepEqual(it.required, ["skill_slug", "field", "old_text", "new_text", "reason"], `${r.slug}: the five keys`);
+      assert.equal(it.properties.old_text.maxLength, 12000, `${r.slug}: old_text maxLength`);
+    }
     const imgs = await call(url, key, `runner_before_images?table_name=eq.skill_profiles&pk_value=eq.${INTENT_ID}&row_data=not.is.null&select=decision_id,method:row_data->>method`);
     assert.equal(imgs.status, 200, describe(imgs));
     const pre = imgs.json.filter(i => typeof i.method === "string" && !/TIGHTEN:/.test(i.method));
@@ -352,6 +415,33 @@ async function run() {
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  // --- Z. the row the whole-field form could not edit (live, read-only) -- AGT-862 ------------------
+  await arm("Z over-cap row", async () => {
+    const { spliceOnce } = await loadScript();
+    const r = await call(url, key, "skill_profiles?slug=eq.au-behavior&select=slug,method");
+    assert.equal(r.status, 200, describe(r));
+    const method = String(r.json[0] && r.json[0].method);
+    // The symptom, measured rather than recalled: the whole field does not fit new_text's 12,000 cap, so
+    // no edit to this row was submittable at all.
+    assert.ok(method.length > 12000, `au-behavior.method must be over the 12,000 cap; is ${method.length}`);
+    // A pair quoting one line of it is. Pick the first line that occurs exactly once, so the choice is a
+    // property of the row rather than a literal pinned here.
+    const old = method.split("\n").map(l => l.trim()).find(l => l.length >= 40 && l.length <= 200 && countIn(method, l) === 1);
+    assert.ok(old, "a line of the live method occurs exactly once (the passage a pair would quote)");
+    const next = `${old} TIGHTENED (AGT-862 QA)`;
+    assert.ok(old.length + next.length <= 12000, `the pair fits the cap the whole field does not: ${old.length} + ${next.length}`);
+    const spliced = spliceOnce(method, old, next);
+    assert.equal(spliced.length, method.length - old.length + next.length, "the splice changes exactly the passage's length");
+    const i = method.indexOf(old);
+    assert.equal(spliced.slice(0, i), method.slice(0, i), "the prefix is byte-identical");
+    assert.equal(spliced.slice(i + next.length), method.slice(i + old.length), "the suffix is byte-identical");
+    assert.equal(spliced.slice(i, i + next.length), next, "the passage is the replacement, once");
+    assert.equal(countIn(spliced, next), 1, "the replacement sits exactly once in the result");
+    // Read-only: nothing here writes, and the live row is left exactly as it reads.
+    const after = await call(url, key, "skill_profiles?slug=eq.au-behavior&select=method");
+    assert.equal(String(after.json[0].method), method, "arm Z wrote nothing");
   });
 
   if (failures.length) throw new Error(`${failures.length} arm(s) failed:\n      ${failures.join("\n      ")}`);
