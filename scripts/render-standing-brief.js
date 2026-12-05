@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1181 | scripts/render-standing-brief.js | AGT-622 -- a correct refusal is not waste
 // DeepBench v7.0.1110 | scripts/render-standing-brief.js | AGT-695 -- the standing drain names the drain the pick has passed to; the claim that it reads drain_epic_next()'s row is gone.
 // DeepBench v7.0.1063 | scripts/render-standing-brief.js | DAT-30 -- Secret age: an eleventh group,
 // every row of `runner_secrets` by NAME and the day that row was last written. Measured before this
@@ -1534,8 +1535,11 @@ export function renderWastedCycles(waste, stamp) {
   const moved = sum(waste.filter(r => r.cause === "moved"));
   const wasted = sum(waste.filter(r => r.counts_as_waste));
 
+  const neither = total - moved - wasted;
+
   L.push(`${lead} **${total} cycle(s) in the last ${WASTE_HOURS / 24} days, ${moved} moved a ` +
-    `ticket, ${wasted} wasted (${pct(wasted, total)}).**`);
+    `ticket, ${wasted} wasted (${pct(wasted, total)}), ${neither} neither moved nor wasted ` +
+    "— every cycle is in the table below.**");
   L.push("");
 
   if (waste.length === 0) {

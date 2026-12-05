@@ -1,3 +1,4 @@
+// DeepBench v7.0.1181 | tests/regression/agt-367-wasted-cycles-brief.test.mjs | AGT-622 -- a correct refusal is not waste
 // DeepBench v7.0.976 | tests/regression/agt-367-wasted-cycles-brief.test.mjs | AGT-367 -- every
 // wasted cycle names its cause, in the brief, in its place, without moving the facts sha.
 //
@@ -80,7 +81,8 @@ const WASTE = [
   { cause: "gated",           n: 5,  counts_as_waste: true,  candidate_tickets: ["AGT-308"] },
   { cause: "unattributed",    n: 6,  counts_as_waste: true,  candidate_tickets: [] },
 ];
-const LEAD_TAIL = "**162 cycle(s) in the last 7 days, 28 moved a ticket, 134 wasted (82.7%).**";
+const LEAD_TAIL = "**162 cycle(s) in the last 7 days, 28 moved a ticket, 134 wasted (82.7%), "
+  + "0 neither moved nor wasted — every cycle is in the table below.**";
 
 // AGT-607's FACTS() shape, plus the key this ticket adds.
 const ITEMS = [{ id: "i1", backlog_id: "SES-1", status: "open", design_status: null, queue: 1 }];
