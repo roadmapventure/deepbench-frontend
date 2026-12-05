@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1166 | scripts/personal-agent.js | AGT-786 -- the market_check contract has ONE home: MARKET_CHECK (five fields, three ships, three verdicts) and marketCheckContract(), which marketCheckErrors() reads through SHIPS/VERDICTS and scripts/render-market-check-contract.js renders into the strategy Intent rows (no behaviour change).
 // DeepBench v7.0.1130 | scripts/personal-agent.js | AGT-670 -- the Library text cap is one pure export, capLibraryText (no behaviour change), so a fixture can grade it.
 // DeepBench v7.0.1123 | scripts/personal-agent.js | AGT-810 -- a sixth record store (sales_records): SALES_READ_MAP over the sales-scan, sales-rate and sales-ask slugs (never the agency rows), each record read with its data; the scan and ask also read reminders_due (salesRemindersDue, computed: 10 and 3 days before an Interested solicitation's due date, each once); validateSalesAnswer() and writeSales() (one insert, never a DELETE or PATCH; stdout push = a new strong rating or a due reminder); --principal becomes a store flag; and --crawl[=<n>] on sales-scan (renderCrawl, the pure planCrawl, writeCrawl -- the store's only PATCH, one agency row at a time). No model call anywhere.
 // Kickoff: docs/kickoffs/v7.0.1123-AGT-810-bill-call-path.md.
@@ -2209,8 +2210,18 @@ export function strategyRecordErrors(kind, data, { body = null, update = false }
 }
 
 // The principal's standing mandate (2026-11-12): never recreate what the market already uses widely.
-const SHIPS = ['yes', 'partial', 'no'];
-const VERDICTS = ['white_space', 'parity', 'crowded'];
+export const MARKET_CHECK = {
+  fields: ['competitors', 'searched', 'verdict', 'checked_on', 'differentiator'],
+  ships: ['yes', 'partial', 'no'],
+  verdicts: ['white_space', 'parity', 'crowded'],
+};
+export const CONTRACT_PREFIX = 'MARKET CHECK CONTRACT (AGT-786, rendered -- do not hand-edit):';
+export function marketCheckContract() {
+  const { fields, ships, verdicts } = MARKET_CHECK;
+  return `${CONTRACT_PREFIX} data.market_check on every offer and roadmap record, or the answer is refused whole. ${fields[0]} [{name, url, ships ${ships.join('|')}}]; ${fields[1]} when ${fields[0]} is empty; ${fields[2]} ${verdicts.join('|')}; ${fields[3]}; ${fields[4]} when ${verdicts[2]}.`;
+}
+const SHIPS = MARKET_CHECK.ships;
+const VERDICTS = MARKET_CHECK.verdicts;
 export function marketCheckErrors(mc) {
   if (!isPlainObject(mc)) return ['needs data.market_check {competitors, verdict, checked_on} -- every offer and roadmap is checked against the market'];
   const e = [];
