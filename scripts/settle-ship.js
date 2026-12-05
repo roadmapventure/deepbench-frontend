@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1165 | scripts/settle-ship.js | AGT-718 -- the close-out refuses to settle while a finding this kickoff handed over has no public.audit_findings row under this cycle.
 // DeepBench v7.0.1156 | scripts/settle-ship.js | AGT-599 -- builder-return gate.
 // DeepBench v7.0.1099 | scripts/settle-ship.js | AGT-591 -- a `blocked` Builder return settles `partial` (sixth trigger); --may-push refuses its push.
 // DeepBench v7.0.1094 | scripts/settle-ship.js | AGT-582 -- SES-247 branch (c) gets its writer.
@@ -112,6 +113,7 @@ import { fileURLToPath } from "url";
 import { resolveCycleCost, SUBSCRIPTION_LANES } from "../lib/activity-log.js";
 import { retireStaleShipCards } from "./retire-ship-cards.js";
 import { owedFor } from "./builder-return.js";
+import { gradeHanded } from "./check-findings-intake.js";
 
 // ---------------------------------------------------------------------------------------------
 // The pure half. Nothing below this block reads the network, the disk, or process.env, so
@@ -595,6 +597,16 @@ export class SettleShipError extends Error {}
 
 function fail(message) {
   throw new SettleShipError(message);
+}
+
+// AGT-718 -- THE ONE STDOUT LINE THE HANDED CLAUSE PRINTS, on every close-out and in all three of
+// its states, so an operator reading a dry run can tell "this kickoff handed nothing" from "it
+// handed three and all three arrived" from "it handed three and nobody could check". A clause that
+// only speaks when it refuses is a clause nobody knows is there.
+function handedLine(handed) {
+  if (handed.declared === null) return "none declared";
+  if (handed.note) return handed.note;
+  return `${handed.verdict.filed.length} of ${handed.declared.length} filed`;
 }
 
 function arg(argv, name) {
@@ -1428,6 +1440,28 @@ async function main() {
   if (!key) fail("SUPABASE_SERVICE_KEY is not set — the ticket row is read over REST.");
   const owed = builderAnswer && typeof cycleId === "string" && cycleId ? await owedFor(cycleId) : [];
   if (owed.length) fail(`refused — the Builder's return owes ${owed.join("; ")}; run scripts/builder-return.js first (AGT-599).`);
+
+  // AGT-718 -- A FINDING THIS KICKOFF HANDED OVER HAS TO HAVE REACHED THE TABLE. The grader lives
+  // in scripts/check-findings-intake.js, which already pins the single filing path, so this file
+  // holds the exit code and not a second copy of the rule (pattern:14). It reads the ids THIS
+  // kickoff named against THIS cycle's `audit_findings` rows -- never the table at large, which is
+  // what makes it a check on the change and not on the live world (pattern:162).
+  //
+  // DECIDED HERE, ABOVE THE TICKET READ, AND TAKEN ON THE DRY RUN EXACTLY AS UNDER `--apply` -- the
+  // same position AGT-595's refusal takes and for the same reason: a refusal decided after the
+  // write is a report, not a gate, and a dry run that printed a plan the write would refuse teaches
+  // the operator the wrong thing. Nothing has been written when it fires.
+  //
+  // INERT UNTIL A KICKOFF DECLARES A BLOCK. `gradeHanded()` returns `ok: true` without a query when
+  // the document hands nothing over, so every legacy kickoff settles exactly as it does today; a
+  // fail-closed settle that refused them all would be a new way for every old cycle to die at
+  // close-out. `ok: null` (a block with no `--cycle-id`) is ungraded, never a refusal (§19v).
+  const handed = await gradeHanded({
+    kickoffText, cycleId: typeof cycleId === "string" && cycleId ? cycleId : null,
+    get: q => rest(base, key, q, {}, "read handed findings"),
+  });
+  process.stdout.write(`  handed findings: ${handedLine(handed)}\n`);
+  if (handed.ok === false) fail(handed.refusal);
 
   const rows = await rest(base, key, `backlog_items?backlog_id=eq.${encodeURIComponent(ticket)}&select=*`, {}, "read row");
   if (!Array.isArray(rows) || rows.length !== 1) {

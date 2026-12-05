@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1165 | scripts/check-findings-intake.js | AGT-718 -- clause C: a finding handed through a harvest must reach public.audit_findings under this cycle.
 // DeepBench v7.0.871 | scripts/check-findings-intake.js | AGT-494 -- the out-of-scope note names the live
 // filer: the Governance Architect, under JOHN-1013-TESTED-TICKETS (JOHN-0925-FINDINGS-STANDARD superseded).
 // DeepBench v7.0.673 | scripts/check-findings-intake.js | AGT-160 -- A FINDING HAS ONE HOME AND A
@@ -238,6 +239,145 @@ export function directiveState(rows, asks, slugs = GOVERNED_SLUGS) {
 
 export function fileCardLine(cycleId = "<cycle-id>") {
   return `node scripts/check-findings-intake.js --file-card --cycle-id=${cycleId}`;
+}
+
+// ---------------------------------------------------------------------------
+// Clause C -- the handed hand-over (AGT-718)
+// ---------------------------------------------------------------------------
+//
+// A FINDING HANDED THROUGH A HARVEST HAS TO REACH THE TABLE, AND UNTIL THIS CLAUSE NOTHING GRADED
+// THAT. Measured on tree 968cf81 rather than recalled: `grep -c audit_findings scripts/settle-ship.js`
+// = 0, and of the three findings handed in docs/harvests/AGT-317.md across two cycles, no row in
+// `public.audit_findings` carries any of them -- cycle 033347d0 filed two rows and both are its own
+// discoveries, cycle 4c52e679 filed one and it is a staff-watch row. The hand-over was prose at both
+// ends: the harvest named the findings, the kickoff repeated the instruction, and the close-out never
+// asked. `audit_findings` is a finding's one home (AGT-131), so a finding that stops in a harvest
+// file is one no review ever sees.
+//
+// THE KEY IS `check_slug`, NOT THE ROW UUID AND NOT THE FINGERPRINT, and that is a decision rather
+// than a convenience (JOHN-0925-DESIGNER-DECIDES, recorded and reversible). `scripts/audit-ledger.js`
+// `toRow()` writes `finding.check_slug ?? null` and nothing re-derives it, so the slug is the one id
+// a kickoff can name BEFORE the row exists; `id` is minted by the insert and `fingerprint` is
+// computed, so neither is knowable at kickoff time.
+//
+// THIS CLAUSE GRADES THE CHANGE, NEVER THE LIVE WORLD (pattern:162). It reads the ids THIS kickoff
+// named and only this cycle's rows -- never `audit_findings` at large, and never another cycle's
+// filing. A kickoff that declares no block is INERT: `gradeHanded()` returns `ok: true` without so
+// much as a query, which is what keeps a fail-closed settle from becoming a new way for every
+// legacy cycle to die at close-out.
+//
+// WHERE THE HALVES MEET: AGT-553 guards the rows that ARE written through `ingestFindings()` -- the
+// fingerprint and the locations. This clause owns the rows that are NOT written at all. Neither
+// touches the other's assertion.
+
+// The fenced block's info string, written once. A kickoff declares its handed findings in a fenced
+// block whose info string is exactly this value, one line per finding. Deliberately NOT written
+// here as a literal fence: a source file that carried a bare fence line plus this word would be
+// graded as a declaration the day anything passed it through as kickoff text.
+export const HANDED_FENCE = "handed";
+
+export const HANDED_NOT_GRADED_PREFIX = "NOT GRADED (AGT-718)";
+
+function handedNotGradedNote(reason) {
+  return `${HANDED_NOT_GRADED_PREFIX}: clause C was not checked -- ${reason}. Exit code unchanged -- `
+    + `this green does NOT say the handed findings reached \`public.audit_findings\`.`;
+}
+
+/**
+ * PURE. The findings a kickoff HANDS OVER, or `null` when it declares none.
+ *
+ * Found the way `scripts/verifier.js` `pinsBlockLines()` finds its own clause (pattern:14): the
+ * first fenced block whose info string is EXACTLY `HANDED_FENCE`, read to the next fence. `null`
+ * and an empty array are different answers -- `null` is "this kickoff declares nothing", which is
+ * the inert path, and `[]` is "it opened a block and put nothing in it".
+ *
+ * One `{ref, slug}` per non-blank line. Exactly two non-empty `|`-separated trimmed fields give
+ * both -- field 1 the harvest line the Designer handed, field 2 the `check_slug` the row must
+ * carry. ANY OTHER SHAPE STILL YIELDS AN ENTRY, with `slug: null`: a line nobody can parse is an
+ * unmet declaration, never a line that quietly disappears. Deduped on a non-null slug, first `ref`
+ * kept, so one slug named twice is one obligation.
+ */
+export function handedFindings(text) {
+  const lines = String(text ?? "").split("\n");
+  let start = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const fence = lines[i].match(/^\s*`{3,}\s*(.*?)\s*$/);
+    if (fence && fence[1] === HANDED_FENCE) { start = i + 1; break; }
+  }
+  if (start === -1) return null;
+  const out = [];
+  const seen = new Set();
+  for (let i = start; i < lines.length; i++) {
+    if (/^\s*`{3,}/.test(lines[i])) break;
+    const line = lines[i].trim();
+    if (!line) continue;
+    const fields = line.split("|").map(f => f.trim()).filter(Boolean);
+    const entry = fields.length === 2 ? { ref: fields[0], slug: fields[1] } : { ref: line, slug: null };
+    if (entry.slug !== null) {
+      if (seen.has(entry.slug)) continue;
+      seen.add(entry.slug);
+    }
+    out.push(entry);
+  }
+  return out;
+}
+
+/**
+ * PURE. The declared entries against the rows THIS CYCLE filed. An entry is `filed` when its
+ * non-null slug equals some row's `check_slug`; everything else -- a slug no row carries, and an
+ * unparsed line that has no slug to match -- is `missing`. Separate from the read so the regression
+ * file drives it by value.
+ */
+export function handedVerdict(declared, rows) {
+  const slugs = new Set(
+    (Array.isArray(rows) ? rows : [])
+      .map(r => r?.check_slug)
+      .filter(s => typeof s === "string" && s !== ""));
+  const filed = [];
+  const missing = [];
+  for (const e of Array.isArray(declared) ? declared : []) {
+    const slug = e?.slug ?? null;
+    if (slug !== null && slugs.has(slug)) filed.push(e);
+    else missing.push(e);
+  }
+  return { filed, missing, ok: !missing.length };
+}
+
+// The refusal sentence: every missing entry NAMED, never a count. An unparsed line reads
+// `(unparsed)` where its slug would be, so the reader is told which line to fix rather than that a
+// number did not add up.
+function handedRefusal(verdict) {
+  const named = verdict.missing.map(e => `${e.ref} | ${e.slug ?? "(unparsed)"}`).join("; ");
+  return `refused -- this kickoff hands over ${verdict.filed.length + verdict.missing.length} finding(s) and `
+    + `${verdict.missing.length} of them reached no \`public.audit_findings\` row under this cycle `
+    + `(${named}); ingest each through \`ingestFindings()\` carrying that \`check_slug\` before the `
+    + `close-out settles (AGT-718).`;
+}
+
+/**
+ * The clause, end to end. `get(query)` is the caller's own REST reader, so this module adds no
+ * second fetch path and `scripts/settle-ship.js` keeps one error handler (pattern:14).
+ *
+ *   no block        -> { declared: null, ok: true }            and `get` is NEVER called
+ *   block, no cycle -> { declared, ok: null, note }            the exit code does not move
+ *   otherwise       -> { declared, verdict, ok, refusal }       ONE query, this cycle's rows only
+ *
+ * `ok: null` is neither a pass nor a fail, the same shape clause B's ungraded answer takes (§19v):
+ * a green that quietly covered an ungraded half would be the false green the check exists to remove.
+ */
+export async function gradeHanded({ kickoffText, cycleId, get } = {}) {
+  const declared = handedFindings(kickoffText);
+  if (declared === null) return { declared: null, ok: true };
+  if (typeof cycleId !== "string" || cycleId === "") {
+    return {
+      declared,
+      ok: null,
+      note: handedNotGradedNote("no cycle id was given, so `public.audit_findings` could not be read for this cycle"),
+    };
+  }
+  const rows = await get("audit_findings?select=id,check_slug&cycle_id=eq." + cycleId);
+  const verdict = handedVerdict(declared, rows);
+  return { declared, verdict, ok: verdict.ok, refusal: verdict.ok ? null : handedRefusal(verdict) };
 }
 
 // The card's question: the directive VERBATIM, the eight slugs, and the gate verdict that says why
