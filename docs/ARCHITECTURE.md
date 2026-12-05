@@ -1,5 +1,6 @@
 # DeepBench — Architecture North Star
 # Version: v6.0.0 | Last updated: 2026-07-02 | Session: S-ARCH-OWNERSHIP-01-design — Resource Ownership Brokers (§19e), corrects §19d's agent-naming mistake
+# Amended v7.0.1171 | 2026-12-05 | cycle-20261205-1021 (runner) — AGT-365: §19v — a health reading is graded a minute after it fires, not five: `db_health_complete()` holds the completing loop `db_health_tick()` carried, the tick calls it, and pg_cron job `db-health-grade` runs it at minutes `1-56/5`; `test_slot_acquire()` issues no new grant while the newest reading is fired but not yet graded (90 s at most). Carries AGT-349's sentence: `test_slot_tune()` moves `test_slot_capacity` by rule.
 # Amended v7.0.1112 | 2026-11-23 | AGT-619: §19t -- spend is the stored dollar first: get_ip_stats() and mcp_caller_gate() sum cost_usd and price only rows without one, cache reads at model_pricing.cache_read_per_1k; model_pricing rows carry id, effective_from and retired_at, and each priced ledger row names its rate row in ai_activity_log.pricing_row_id.
 # Amended v7.0.1105 | 2026-11-21 | AGT-780: §19t -- the platform budget sums the stored ai_activity_log.cost_usd and skips rows where it is NULL (the platform's not-billable mark), so subscription session work is never counted; the three figures, every address ceiling and every site budget are unchanged.
 # Amended v7.0.1098 | 2026-11-20 | AGT-772: §19t -- a platform budget (runner_settings.platform_budget_day/week/month_usd, US Central calendar periods) refuses every outside caller 403 reason budget once a period is spent; build agents keep running and counting.
@@ -2798,6 +2799,18 @@ classification → gated, always.**
   client, used by `tests/regression/run-all.js` and the verifier's regression gate), and
   `ticket_matrix.lane_status` shows a built ticket waiting or testing. Mirror
   `docs/design/agt-265-lanes-test-slot.sql`; guard `tests/regression/agt-265-lanes-test-slot.test.mjs`.
+  The line's size moves by rule (AGT-349): every 5 minutes `public.test_slot_tune()` raises
+  `runner_settings.test_slot_capacity` by one, never past `test_slot_ceiling`, once the line is full
+  with a run waiting and `test_slot_tuning.wait_minutes` of readings are green with headroom; it
+  steps the line down on amber and locks it to 1 on red, and every move is a `test_slot_moves` row
+  with its decision and before-image (mirror `docs/design/agt-349-test-line-opens.sql`, guard
+  `tests/regression/agt-349-test-line-opens.test.mjs`). And the line reads a reading a minute after
+  it fires, not five (AGT-365): `public.db_health_complete()` holds the completing loop
+  `db_health_tick()` carried, the tick calls it, and pg_cron job `db-health-grade` runs it at minutes
+  `1-56/5`; while the newest reading is fired but not yet graded — 90 seconds at most —
+  `test_slot_acquire()` issues no new grant, so a held slot keeps beating and a waiting run waits one
+  more poll (mirror `docs/design/agt-365-grade-in-a-minute.sql`, guard
+  `tests/regression/agt-365-grade-in-a-minute.test.mjs`).
 
 ### The blocker sweep & feature-owns-its-bugs
 
