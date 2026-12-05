@@ -99,7 +99,7 @@ worktree while it's mid-flight.
 **Explicitly stage it — don't rely on `git add -A`/`git commit -a` happening to sweep it up.** If your
 first real commit is narrowly scoped to an explicit path list, add this path to that list. If a long
 session hasn't needed a commit yet, commit the marker on its own rather than leaving it untracked for
-hours; it's a pure append, so the lightweight bookkeeping path below covers it.
+hours; it's a pure append, so the lightweight bookkeeping path (`session-decisions.md`) covers it.
 
 *Found live 2026-07-23: four worktrees simultaneously — `design-chi-beta-triage-0722`,
 `design-log-23-0722`, `design-session-0723b`, `design-session-0723c` — each had a correctly-created
@@ -181,13 +181,17 @@ this way, never by reading the highest existing number. **Claim a prefix's IDs i
 `<N>` to how many rows you're about to file.** One call, one contiguous block:
 
 ```sql
+WITH claimed AS (
 INSERT INTO feature_id_counter (prefix, last_issued_number, updated_by_session)
 VALUES ('<PREFIX>', <N>, '<short-session-name>')
 ON CONFLICT (prefix) DO UPDATE
   SET last_issued_number = feature_id_counter.last_issued_number + <N>,
       updated_at = now(),
       updated_by_session = EXCLUDED.updated_by_session
-RETURNING last_issued_number;
+RETURNING last_issued_number
+)
+<THE INSERT THESE IDS ARE FOR, SELECTing its ids FROM claimed>
+RETURNING backlog_id;
 ```
 
 The returned `last_issued_number` is the **last** ID of your block (`<PREFIX>-(returned − N + 1)`
@@ -372,24 +376,8 @@ git -C "C:/Projects/deepbench-frontend" branch -D "session/<short-session-name>"
 
 ---
 
-## Exception — lightweight bookkeeping path (`SES-011`)
-
-A session whose only pending edit is a **pure append** — zero deleted or modified lines — confined to
-a brand-new `inflight/<short-session-name>.md`, may skip part of the ceremony. (The old clause (b),
-"one new row appended to a `FEATURES*.md` file," is impossible since `v7.0.113` — those files are
-legend-only stubs; tickets are filed into `public.backlog_items` per step 3c, which needs no
-worktree at all. Updated 2026-08-22, `design-backlog-model`.)
-
-- If this session already has a worktree open, make the edit there — no second worktree.
-- If not, create one as normal (step 1) but **skip step 1b** (`.env.local` copy — no dev server or
-  Node test is involved).
-- Commit, fetch/rebase, push as normal (step 4) — no shortcut on the git safety steps.
-- **Skip step 6's immediate manual removal.** A worktree with zero commits ahead of `origin/dev`
-  after its push holds no unmerged work — `session-hygiene`'s checks 5/5b already flag it for
-  batched cleanup later.
-- **Before pushing, run `git -C "<worktree-path>" diff --stat` against the previous commit.** Any
-  deletion shown means this wasn't a qualifying edit — stop, and finish it as a normal
-  full-ceremony session instead.
+**The lightweight bookkeeping exception (`SES-011`) lives in `docs/runbooks/session-decisions.md`** —
+moved there verbatim by `AGT-561`.
 
 ---
 

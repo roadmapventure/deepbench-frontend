@@ -89,13 +89,17 @@ SET patch = patch + 1, updated_at = now(), updated_by_session = '<short-session-
 WHERE id = 1
 RETURNING major, minor, patch;`,
   // §3b -- ONE block of N. Never claim one id and hand-count the rest.
-  claimIds: `INSERT INTO feature_id_counter (prefix, last_issued_number, updated_by_session)
+  claimIds: `WITH claimed AS (
+INSERT INTO feature_id_counter (prefix, last_issued_number, updated_by_session)
 VALUES ('<PREFIX>', <N>, '<short-session-name>')
 ON CONFLICT (prefix) DO UPDATE
   SET last_issued_number = feature_id_counter.last_issued_number + <N>,
       updated_at = now(),
       updated_by_session = EXCLUDED.updated_by_session
-RETURNING last_issued_number;`,
+RETURNING last_issued_number
+)
+<THE INSERT THESE IDS ARE FOR, SELECTing its ids FROM claimed>
+RETURNING backlog_id;`,
 });
 
 function fill(sql, subs) {
@@ -356,8 +360,11 @@ export function claimIds(prefix, n) {
     n: count,
     sql: fill(SQL.claimIds, { "<PREFIX>": prefix, "<N>": count, "<short-session-name>": "<short-session-name>" }),
     block: `the returned last_issued_number is the LAST id of the block; the block is ${prefix}-(returned − ${count} + 1) through ${prefix}-returned`,
-    why: "ONE call claims ONE contiguous block of N. Never claim a single id and hand-count the rest "
-      + "— that hand-count is the mechanism behind every recorded ID collision in this repo.",
+    rollback: "a refused INSERT rolls the counter advance back -- the block is claimed by the statement that files the rows",
+    why: "ONE call claims ONE contiguous block of N, and the claim rides WITH the INSERT the ids are for. "
+      + "Never claim a single id and hand-count the rest, and never claim the block in its own statement "
+      + "— a counter advanced by a statement the board then refuses burns those ids permanently: AGT-539, "
+      + "AGT-545 and AGT-557 are the three gaps the two-statement form burned, and nothing backfills them.",
   };
 }
 

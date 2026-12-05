@@ -1,4 +1,4 @@
-<!-- DeepBench v7.0.942 | docs/runbooks/session-decisions.md | AGT-460 — THE CUT. `session-setup.md` reached 900 lines, which is a file every session is told to read FIRST and before any orientation read, so its length was a tax on every single session this repo runs. This file is the half that is not the procedure: §3c (filing a ticket), §3d (recording a decision), §3f (running a governance agent), §3g (the meter reader) and the Reverse handle, MOVED here verbatim rather than rewritten — a summary of a procedure is not a procedure, and the whole point of the move is that nothing was re-typed. The sections KEEP their original numbers: a number that changed would orphan every cross-reference in the repo, and the numbers are what sessions, tests and kickoffs cite. `session-setup.md` is a FLAT sibling of this file, not a parent — it holds steps 1-3b, §3e, steps 4-6 and the Exception, and one line in it points here. Which clause lives where is asserted by `tests/regression/agt-460-session-scripts.test.mjs` arm C. -->
+<!-- DeepBench v7.0.942 | docs/runbooks/session-decisions.md | AGT-460 — THE CUT. `session-setup.md` reached 900 lines, which is a file every session is told to read FIRST and before any orientation read, so its length was a tax on every single session this repo runs. This file is the half that is not the procedure: §3c (filing a ticket), §3d (recording a decision), §3f (running a governance agent), §3g (the meter reader) and the Reverse handle, MOVED here verbatim rather than rewritten — a summary of a procedure is not a procedure, and the whole point of the move is that nothing was re-typed. The sections KEEP their original numbers: a number that changed would orphan every cross-reference in the repo, and the numbers are what sessions, tests and kickoffs cite. `session-setup.md` is a FLAT sibling of this file, not a parent — it holds steps 1-3b, §3e, steps 4-6 (the Exception moved here by `AGT-561`, `v7.0.1169`), and one line in it points here. Which clause lives where is asserted by `tests/regression/agt-460-session-scripts.test.mjs` arm C. -->
 
 # Session Decisions — Filing, Deciding, Governance Agents, the Meter, and Reversing
 
@@ -14,8 +14,10 @@ unchanged.
 ### 3c. File a new backlog ticket — the canonical INSERT (`SES-83` phase (e), 2026-08-21)
 
 Tickets are filed straight into `public.backlog_items` — never into the `FEATURES*.md` stubs.
-Claim the `backlog_id` first (step 3b, one block call per prefix), then file with this shape;
-every column below is load-bearing:
+The `backlog_id` is claimed BY this statement, never before it (`AGT-561`): one row goes through
+`fileTicket()` / `rpc/lean_file_ticket`, N rows through step 3b's `WITH claimed AS (` statement with
+this INSERT as its body, so a refused row rolls the counter back. A build files no board row into an
+executing project's epic — it reports through `ingestFindings()`. Every column below is load-bearing:
 
 ```sql
 INSERT INTO backlog_items
@@ -464,5 +466,26 @@ SELECT id, decided_at, kind, backlog_id, summary, expires_at
 reversal still demotes — silence buys the promotion, it does not buy immunity. The one thing it
 refuses is reversing a reversal: undoing one would re-apply the decision it undid, which is a new
 decision and gets recorded as one, with its own window.
+
+---
+
+## Exception — lightweight bookkeeping path (`SES-011`)
+
+A session whose only pending edit is a **pure append** — zero deleted or modified lines — confined to
+a brand-new `inflight/<short-session-name>.md`, may skip part of the ceremony. (The old clause (b),
+"one new row appended to a `FEATURES*.md` file," is impossible since `v7.0.113` — those files are
+legend-only stubs; tickets are filed into `public.backlog_items` per step 3c, which needs no
+worktree at all. Updated 2026-08-22, `design-backlog-model`.)
+
+- If this session already has a worktree open, make the edit there — no second worktree.
+- If not, create one as normal (step 1) but **skip step 1b** (`.env.local` copy — no dev server or
+  Node test is involved).
+- Commit, fetch/rebase, push as normal (step 4) — no shortcut on the git safety steps.
+- **Skip step 6's immediate manual removal.** A worktree with zero commits ahead of `origin/dev`
+  after its push holds no unmerged work — `session-hygiene`'s checks 5/5b already flag it for
+  batched cleanup later.
+- **Before pushing, run `git -C "<worktree-path>" diff --stat` against the previous commit.** Any
+  deletion shown means this wasn't a qualifying edit — stop, and finish it as a normal
+  full-ceremony session instead.
 
 ---

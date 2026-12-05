@@ -2810,6 +2810,27 @@ export function kickoffApplyFinding(text, out = {}) {
     reason: "kickoff apply declaration (AGT-673): apply_migration is named and no line starts `" + APPLY_LINE + "`. The apply is the orchestrator's connector call, never a Builder task; no connector, the step stops and the ticket parks." };
 }
 
+// ---- FEATURE: AGT-561 -- AN ID IS CLAIMED BY THE STATEMENT THAT FILES THE ROW. ----------------
+// A kickoff that names `feature_id_counter` is about to claim an id block. Claimed in its own
+// statement, the counter advance survives an INSERT the board then refuses -- `epic_lock_guard()`
+// over a locked epic, `backlog_requires_finding()` over a row with no finding -- and those ids are
+// burned for good: AGT-539, AGT-545 and AGT-557 are three measured gaps, 3 of 3 with a reproduced
+// cause, and nothing backfills them. So the kickoff declares the Board line, which says the claim
+// rides WITH the filing INSERT. Graded from v7.0.1168; declared or no counter named, this is quiet.
+export const BOARD_CLAUSE = "board";
+export const BOARD_LINE = "**Board:** the id is claimed by the statement that files the row";
+export function kickoffBoardFinding(text, out = {}) {
+  const t = String(text ?? "");
+  if (!t.includes("feature_id_counter") || t.split("\n").some(l => l.startsWith(BOARD_LINE))) {
+    out.note = "board: declared, or no id claim named (AGT-561)."; return null; }
+  const s = kickoffStampVersion(t), f = [7, 0, 1168];
+  if (!(s && (s[0] !== f[0] ? s[0] > f[0] : s[1] !== f[1] ? s[1] > f[1] : s[2] >= f[2]))) {
+    out.note = `NOT GRADED (AGT-561): stamp ${s ? "v" + s.join(".") : "absent"} predates v7.0.1168.`; return null; }
+  return { kind: "kickoff-no-lanes", clause: BOARD_CLAUSE, remedy_owner: KICKOFF_REMEDY_OWNER,
+    remedy: 're-assemble design-kickoff ONCE with "no_lanes":true; the caller never writes the Board line',
+    reason: "kickoff board declaration (AGT-561): feature_id_counter is named and no line starts `" + BOARD_LINE + "`. An id claimed before an INSERT the board refuses is a permanent gap in the prefix -- AGT-539, AGT-545 and AGT-557 are three of them, and nothing backfills them." };
+}
+
 // ---- FEATURE: AGT-328 -- A PINNED LITERAL IS RE-PINNED IN THE SHIP THAT CHANGES IT. ----------
 // The `anchors` block already declares every literal a build acts on and `--check-kickoff` already
 // resolves each with `git grep -F -l`. A `tests/regression/` file among the holders PINS that
@@ -4367,6 +4388,7 @@ async function main() {
     const applyOut = {}; const apply = kickoffApplyFinding(text, applyOut); if (apply) return emit({ code: 1, payload: { ok: false, exitCode: 1, ...apply }, prose: apply.reason });
     const pinsOut = {}; const pins = kickoffPinsFinding(text, resolveLiteral, pinsOut, () => regressionSources(repoRoot)); if (pins) return emit({ code: 1, payload: { ok: false, exitCode: 1, ...pins }, prose: pins.reason });
     const coupledOut = {}; const coupled = kickoffCoupledFinding(text, coupledOut); if (coupled) return emit({ code: 1, payload: { ok: false, exitCode: 1, ...coupled, coupled_floor: coupledOut.floor }, prose: coupled.reason });
+    const boardOut = {}; const board = kickoffBoardFinding(text, boardOut); if (board) return emit({ code: 1, payload: { ok: false, exitCode: 1, ...board }, prose: board.reason });
     // ---- AGT-187: THE THIRD CLAUSE -- the green says WHOSE declaration it graded. -------------
     //
     // ORDER IS cap -> lanes -> attestation, and it is not interchangeable: the first two grade the
