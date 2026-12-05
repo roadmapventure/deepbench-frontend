@@ -181,14 +181,22 @@ this way, never by reading the highest existing number. **Claim a prefix's IDs i
 `<N>` to how many rows you're about to file.** One call, one contiguous block:
 
 ```sql
+WITH claimed AS (
 INSERT INTO feature_id_counter (prefix, last_issued_number, updated_by_session)
 VALUES ('<PREFIX>', <N>, '<short-session-name>')
 ON CONFLICT (prefix) DO UPDATE
   SET last_issued_number = feature_id_counter.last_issued_number + <N>,
       updated_at = now(),
       updated_by_session = EXCLUDED.updated_by_session
-RETURNING last_issued_number;
+RETURNING last_issued_number
+)
+<THE INSERT THESE IDS ARE FOR, SELECTing its ids FROM claimed>
+RETURNING backlog_id;
 ```
+
+ONE row goes through `fileTicket()` / `rpc/lean_file_ticket` (atomic inside the function), N rows
+through this statement, and a build files no board row into an executing project's epic — it
+reports through `ingestFindings()`.
 
 The returned `last_issued_number` is the **last** ID of your block (`<PREFIX>-(returned − N + 1)`
 through `<PREFIX>-returned`); it holds the number already handed out, not the next free one.
