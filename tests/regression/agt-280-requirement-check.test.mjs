@@ -1,3 +1,6 @@
+// DeepBench v7.0.1173 | tests/regression/agt-280-requirement-check.test.mjs | AGT-380 -- the not-needed
+// door stamps its own family (`paperwork`) and check_slug (`requirement-citation-refused`); the
+// immutable band below asserts both, where it read `other` / NULL on every row written before this.
 // DeepBench v7.0.844 | tests/regression/agt-280-requirement-check.test.mjs | AGT-433 slice 2 -- need_score 0 = PARKED: the validator accepts 0 and refuses -1 (band 0-5).
 // DeepBench v7.0.740 | tests/regression/agt-280-requirement-check.test.mjs | AGT-280 slice 2 --
 // THE CALLER: the gate slice 1 built now has a door, and this is the guard on it.
@@ -434,7 +437,7 @@ async function run() {
           assert.ok(findingId, `the not-needed line must name the findings handle; got ${an.stdout.slice(0, 400)}`);
 
           const f = await req(url, key,
-            `audit_findings?id=eq.${findingId}&select=fingerprint,status,ruling,ruled_by,found_by,finding_type,family,kind,confidence,governing_fact,locations,proposed_resolution`);
+            `audit_findings?id=eq.${findingId}&select=fingerprint,status,ruling,ruled_by,found_by,finding_type,family,check_slug,kind,confidence,governing_fact,locations,proposed_resolution`);
           const fr = (f.json ?? [])[0];
           assert.ok(fr, `the finding must read back; got ${describe(f)}`);
 
@@ -446,7 +449,11 @@ async function run() {
           assert.equal(fr.found_by, "victoria", "found by Victoria");
           assert.equal(fr.ruled_by, "victoria", "and ruled by her");
           assert.equal(fr.finding_type, "proposal");
-          assert.equal(fr.family, "other");
+          assert.equal(fr.family, "paperwork",
+            "AGT-380: the writer stamps its OWN family -- `other` is the pre-change value, and it " +
+            "could never be classified by finding_families because this insert passes family explicitly");
+          assert.equal(fr.check_slug, "requirement-citation-refused",
+            "AGT-380: and its own check_slug -- NULL on all 232 rows written before that ship");
           assert.equal(fr.kind, "other");
           assert.equal(fr.confidence, "high");
           assert.equal(fr.governing_fact, GOOD, "and it records the source she read");
