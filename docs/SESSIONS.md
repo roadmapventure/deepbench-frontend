@@ -14806,3 +14806,321 @@ prose, so it survives in two places that are read. Body otherwise untouched by t
 only other edits to that file are the new `v7.0.515` stamp, the ten `*Applies to (section default):*`
 lines under the existing `## ` headings, the new section carrying criteria 162-171, and the footer's
 role-tag paragraph — no criterion 1-161's text is changed.
+
+## Appendix — `runner-cycle.md` rationale retired by `AGT-558` (v7.0.1179, 2026-12-05)
+
+Verbatim, a sha256 and a pointer each (ledger entries 51, 56).
+
+### A — Why this is a gate and not a cron change. A cycle cannot edit the 
+
+*Moved from `docs/runbooks/runner-cycle.md` lines 704-711, `AGT-558` `v7.0.1179`, verbatim. sha256 `87c20340a80bf2878dc1e4755a4338cb9451ac90090aa835a12360a88848a19d`.*
+
+**Why this is a gate and not a cron change.** A cycle **cannot edit the routine that fired it** —
+the platform refused exactly that on 2026-08-23 (`SES-140`, verbatim: *"fire_trigger: this routine
+was created via http_api, not by an agent"*). It does not need to. The stored prompt already says
+*"execute runner-cycle.md EXACTLY"*, so this step binds every future cycle with no trigger edit at
+all: **the cron is John's own routine switch (`trig_017TZ3JZcLBK6AYH6DKURqMH`, his to edit at
+claude.ai/code/routines) and each cycle paces itself down to `runner_settings.interval_hours`, row
+1, read live.** That is also what **retires `SES-140`'s restore obligation** — there is no
+interval left to restore.
+
+### B — WHY THE SQL LEAVES AN INSTRUCTION INSTEAD OF CARRYING IT OUT: the 
+
+*Moved from `docs/runbooks/runner-cycle.md` lines 823-834, `AGT-558` `v7.0.1179`, verbatim. sha256 `dfb04bc3ef5fd8bf260df94b5b57ce42b19ca55b5e29f95b2734ba95de6b9027`.*
+
+**WHY THE SQL LEAVES AN INSTRUCTION INSTEAD OF CARRYING IT OUT: the code half of a ship's Reverse
+is a git operation no SQL function can perform.** So the reversal writes it where the next cycle
+reads first (`runner_directives`, the Prime Directive's own inbox) rather than pretending to have
+reverted code or hoping somebody prints its return value. `reverse_decision()`'s `reason` says the
+same thing a second time on purpose — *"THE CODE IS STILL LIVE: revert-forward requested as
+runner_directives `<id>`"* — because the rows being back reads like the push being gone, and it is
+not. **THE EDIT THIS FORBIDS:** dropping the directive on the grounds that the reason string
+already mentions it. A string a caller may never print is not an instruction. The directive is
+queued on the `applied` **and** the `partial` branch alike, and on **neither** refusal branch — a
+partial reversal is still a reversal (the decision is marked, the rung has moved, so the code must
+come back too), while a `refused` one left the decision standing and must never send a cycle to
+undo a delivery nobody reversed.
+
+### C — It is not cosmetic. The CST day begins at 05:00Z, so most of a nig
+
+*Moved from `docs/runbooks/runner-cycle.md` lines 1353-1360, `AGT-558` `v7.0.1179`, verbatim. sha256 `7c160c47fec42f9b2eafefd1a21eed1bf305408c39ff6fd882574d708adba526`.*
+
+- **It is not cosmetic.** The CST day begins at **05:00Z**, so most of a night's cycles fall
+  outside it. Measured live 2026-08-21 at 13:16:54Z over the same `runner_cycles` rows: **12**
+  cycles and `6,620,000` estimated tokens inside the UTC day, **4** cycles and `1,240,000`
+  inside the CST day — a **5.3×** difference, and it is the *structure* (a 5-hour offset across
+  a nightly cadence), not that particular ratio, that is load-bearing. A cycle sitting near the
+  wall is stopped by one boundary and waved through by the other. **Take your own reading rather
+  than quoting this one:** these figures moved by 420,000 in the fourteen minutes this clause was
+  being written, because a cycle presumed dead came back and wrote its own token accounting.
+
+### D — Why only a night→morning pair counts. While John is asleep the run
+
+*Moved from `docs/runbooks/runner-cycle.md` lines 1457-1463, `AGT-558` `v7.0.1179`, verbatim. sha256 `da1916c464ddf945d94f8369dfbdadc7f05cd4986dda58c2e02c5f36001bf7af`.*
+
+**Why only a night→morning pair counts.** While John is asleep the runner is the only thing
+spending, so the gap between his last reading of the night and his first of the morning is a clean
+measurement. That is what the `slot` column exists for. **A reading with no slot never brackets a
+window** — it is still a real reading for the rest wall and the 48h staleness check, it simply
+cannot calibrate. The eight readings that predate this ticket are `adhoc` for that reason and were
+deliberately **not** backfilled: `13:50Z` is 8:50 AM in Chicago and reads exactly like a
+"morning", and slotting it on that resemblance would manufacture a pair John never declared.
+
+### E — Why this exists, and it is the gap `SES-33` closed on the other si
+
+*Moved from `docs/runbooks/runner-cycle.md` lines 1525-1529, `AGT-558` `v7.0.1179`, verbatim. sha256 `248424178a3c3855f6ba6da871a6efcc38f8250156d05ce1eaa1dbfd46c2973e`.*
+
+  **Why this exists, and it is the gap `SES-33` closed on the other side.** The 2026-07-30 incident
+  (`design-dat-16`) had every live regression call fail instantly with `Anthropic call failed: 400`
+  — an account-wide cap, not a code or deploy defect, proven cross-cutting when an untouched,
+  unrelated case failed identically. Vercel's quota had `check-deploy-current.js`; this had nothing,
+  so a session only discovered it mid-run, after spending the wall-clock.
+
+### F — WHERE THE CONCLUSION COMES FROM, AND WHY IT IS NO LONGER "YOUR OWN
+
+*Moved from `docs/runbooks/runner-cycle.md` lines 1555-1568, `AGT-558` `v7.0.1179`, verbatim. sha256 `481c9fcfa54df6ad5dc246514d7bdc6f2d547137766dd217608278a6a93fe547`.*
+
+**WHERE THE CONCLUSION COMES FROM, AND WHY IT IS NO LONGER "YOUR OWN GITHUB TOOLING" (`SES-255`,
+`v7.0.339`, migration `ses255_ci_run_conclusions`).** This line used to read *"through your own
+GitHub tooling"*, and **that instruction was unexecutable in this environment on every cycle that
+ever tried it.** Measured three times rather than reasoned about: the GitHub REST listing for a
+single `ci.yml` run on `dev` at `per_page=1` returned **71,371** characters (cycle `b0a3dde5`),
+**71,575** (this cycle's own re-measurement), each exceeding the agent tool-result cap and
+overflowing into the `~/.claude/…/tool-results/` path **register B39 forbids an unattended cycle to
+shell-process** — and raw HTTPS to `api.github.com` is separately refused by the session proxy
+(`403 GitHub access is not enabled for this session`) **regardless of credential**, including with
+the `GITHUB_TOKEN` this environment does carry. There is no bounded `sha → conclusion` read on any
+surface a cycle has: `actions_list` takes no `head_sha` and no minimal-output flag, the bounded
+`actions_get` / `get_check_run` need an id obtainable only from the oversized listing, the
+`pull_request_*` forms need a PR number and a `dev` push is not a PR, and a git-level read carries
+no check conclusions at all. **So the direction is inverted: CI publishes its own grade.**
+
+### G — THE TICKET SAID "email or text"; JOHN RE-SCOPED IT HIMSELF, and th
+
+*Moved from `docs/runbooks/runner-cycle.md` lines 1781-1784, `AGT-558` `v7.0.1179`, verbatim. sha256 `5b06897c11979986628fd545e32f623054a6b4572358418ed13f6d6869e5a09b`.*
+
+**THE TICKET SAID "email or text"; JOHN RE-SCOPED IT HIMSELF, and that is why this is not gated.**
+`0f292cfa`: no credentials, no John input, and *"any ticket blocked on 'needs an email/SMS
+provider' is **mis-blocked**"*. On 2026-09-25 he then switched the phone channel off
+(`JOHN-0925-NOTIFICATIONS-OFF`); the row keeps every part of `0f292cfa` but the channel.
+
+### H — THE MEASUREMENT IS A GAP BETWEEN FIRES, NOT THE AGE OF THE NEWEST 
+
+*Moved from `docs/runbooks/runner-cycle.md` lines 1836-1845, `AGT-558` `v7.0.1179`, verbatim. sha256 `4bc7d16521e1c55686adc0cb937690a6d0b627bd59d5c4f4abf99649313daca4`.*
+
+**THE MEASUREMENT IS A GAP BETWEEN FIRES, NOT THE AGE OF THE NEWEST ROW — and that is the half a
+rebuild drops.** The ticket's own Fix line reads *"a 'no fire in N hours' line"*, whose literal
+implementation is `now() - max(started_at)`. **That form can never report a silence that has already
+ended**, and the only cycle in a position to report one is by construction alive: at the real
+recovery — `2026-08-28T03:42:00Z`, the first fire after a **38.97-hour** hole opening
+`2026-08-26T12:43:36Z` — the newest row was **zero minutes old**, so the alarm would have said
+*clear* on precisely the event it exists for, for ever. Measured, not argued: this ship's own live
+run returned `currentGapHours: 0.16` beside `worst.hours: 38.97`, the two forms' answers side by
+side. `tests/regression/SES-269-cycle-cadence.js` runs the retired form on the same fixture at the
+same instant and asserts it **loses**.
+
+### I — Three things about that change, so a later editor does not undo it
+
+*Moved from `docs/runbooks/runner-cycle.md` lines 2244-2257, `AGT-558` `v7.0.1179`, verbatim. sha256 `3b6bc111c62813c84197afb27f1998cec19110242b6a9b55220b14e7fd9cca52`.*
+
+Three things about that change, so a later editor does not undo it:
+
+- **It changes WHEN in a cycle the next directive is read, never WHO decides.** No predicate moved.
+  Retirement still requires every **named** member (`SES-142` scope) `done`/`removed`, with
+  `delivered` still deliberately absent from that side (`SES-154`); the pick predicate is
+  byte-identical; property 5 stands — nothing here creates a drain row.
+- **Each retirement still writes its own `runner_before_images` row before its UPDATE.** N
+  retirements in one call write N before-images; the ledger loses nothing.
+- **It was put in the function rather than in this step for a reason this file has already paid
+  for six times** (`SES-86` phase 3, `v7.0.146`, `SES-101`, `SES-111`, `SES-127`, `SES-128`,
+  `SES-129`): a rule each cycle must remember is a rule that gets silently forgotten. It also fixes
+  the **second** call site for free — step 9's tail Gate B (`SES-139`) calls the same function, and
+  a step-5-only loop would have left the chain declining to continue while a real pick sat behind a
+  completed directive.
+
+### J — The epic is an FK, never prose in `body` — and so is the SCOPE (`S
+
+*Moved from `docs/runbooks/runner-cycle.md` lines 2319-2354, `AGT-558` `v7.0.1179`, verbatim. sha256 `9d2379de86de6221b04d18446b208ce76ab9a14eef7ef94a1852241ae32df43f`.*
+
+- **The epic is an FK, never prose in `body` — and so is the SCOPE (`SES-142`).** `CHECK
+  ((type='drain-epic') = (epic_id IS NOT NULL))` — a drain must name an epic, nothing else may.
+  The member list is `runner_drain_scope` rows keyed on `backlog_items.id`, **never a `text[]` of
+  ids**: `backlog_id` carries no unique constraint (`CHI-48` occupies two rows, `SES-97`), so an id
+  array silently pulls in both. `runner_drain_scope.backlog_id` is a naming-time snapshot for
+  provenance and is **never joined on**. Same prose→column correction as `SES-86` phase 3 and
+  `v7.0.146`, for the same measured reason.
+- **A drain is NEVER consumed.** Layer 1a's *"mark it `in_progress`"* would end the standing-ness
+  on cycle 1, which is the entire feature. `drain_epic_next()` touches `status` only to retire.
+- **`delivered` BELONGS IN THE PICK PREDICATE AND NOT IN THE RETIREMENT ONE (`SES-154`, `v7.0.205`
+  — relocated here from the retired header stamp by `SES-164`, because it was the ONE editor warning
+  in that pile with no copy anywhere in this body).** `drain_epic_next()` holds **two** predicates
+  over the same named scope and this is the distinction a later editor is most likely to collapse.
+  The **pick** predicate EXCLUDES `delivered` — otherwise the drain hands the same delivered ticket
+  back every cycle and never advances. The **retirement** predicate must **NOT** exclude it: a drain
+  retires on John's **acceptance**, never on the runner's own say-so. Adding `delivered` to the
+  retirement side returns `open_now = 0` and **retires** where the correct build returns `blocked`,
+  closing John's standing directive on the runner's word — the exact authorisation defect `SES-142`
+  was filed to end, rebuilt.
+- **The NAMED LIST REPLACES the tier predicate — it is not kept alongside it (`SES-142`).** This
+  property used to read *"`now` tier only"*, from John's boundary on `SES-110` (*"finish the
+  `<epic>` tickets"*). His 2026-08-23 ruling supersedes it: the list is captured **from** the `now`
+  bucket at naming time and is thereafter the whole scope. **Do not re-add a `tier` clause** — that
+  would leave a second moving predicate in place, so re-tiering a named ticket to `next` would
+  silently drop it out of a drain John declared over it. Proven live in QA: with `SES-141` re-tiered
+  to `next`, the shipped build still picks it and the retired build drops it and picks `SES-140`.
+- **`blocked` is NOT `retired`, and this is the parallel-cycles trap (register B42).** The two
+  predicates differ on purpose: **retirement** asks whether any **named** member is still open,
+  claims ignored; the **pick** asks which named member *you* can claim, claims honoured (6h
+  expiry). Conflate them and two peers holding the last two claims between them each
+  cancel John's standing order while both tickets are still being built. Proven live: sole member
+  claimed by a peer → `blocked`, `open_now=1`, directive untouched.
+- **It never self-activates.** Nothing creates a drain row **or a scope row** but John's own
+  declaration — a directive row or a briefing tap. The runner may read one; it may never write one.
+  This is the property that keeps the feature from being a widening of the runner's own autonomy,
+  and it is not negotiable.
+
+### K — Why it stopped being prose. As a doc section, layer 2 was somethin
+
+*Moved from `docs/runbooks/runner-cycle.md` lines 2509-2516, `AGT-558` `v7.0.1179`, verbatim. sha256 `a2bb73e5956f18dae61b16ecfc2944f9efed3eb885421b81c4867c0e028b4178`.*
+
+- **Why it stopped being prose.** As a doc section, layer 2 was something each cycle had to
+  remember to consult, and the forgetting was silent. Measured on the live board at `16:29Z`
+  2026-08-21, immediately before this shipped, his automation tickets sat at queue **2, 241, 242,
+  243, 244, 280, 281** of 551 — five of seven past position 240, reachable only by a cycle that
+  went and read C4 by hand. It had already failed: the `v7.0.130` briefing told John in writing
+  that *"the next unattended cycle will be building product, not tooling, for the first time"*,
+  and he overruled it within the hour. After the change, queue **1–5** are his open automation
+  tickets in his own order and the class-sorted backlog resumes at 6.
+
+### L — Order the class numerically, never lexically. `ORDER BY priority_c
+
+*Moved from `docs/runbooks/runner-cycle.md` lines 2563-2592, `AGT-558` `v7.0.1179`, verbatim. sha256 `d25cbe8383c479bc9b9619af49b3d19694edf7428192ff3d20baa906ac272973`.*
+
+- **Order the class numerically, never lexically.** `ORDER BY priority_class` is a text sort and
+  puts `P10 - Tooling` *ahead of* `P2 - Inventive` — exactly backwards. Hence the digit extract.
+  **Measured against the live board 2026-08-21 (`v7.0.130`'s negative control), because "it looks
+  right" is not a test:** numbering the same 550 tickets lexically produces **17,616** class
+  inversions and **81,281** tier inversions; the shipped function produces **0** of each. That
+  gap is what makes the QA discriminating — an implementation that merely gave every ticket
+  *some* number would pass a completeness check and fail this one.
+- **`priority_class` carries suffixes.** Live values include `P9 - Bug Fixes · FLAGGED` (19
+  tickets). Matching the ten legend strings by equality silently drops every one of them;
+  extracting the digit tolerates the suffix.
+- **Beta-marked means the retired *declaration*, not the word.** `ILIKE '%beta%'` matches 130
+  tickets against the declaration form's 110; the 20-ticket gap is prose, 10 of it the session
+  slug `beta-doc-0728c` quoted as evidence inside unrelated bug tickets. Use the regex form.
+- **`title` is not a title for imported tickets** — phases (a)/(b) stored the class string there
+  (`'P9 - Bug Fixes.'`). The human sentence is the first bolded clause of `description`, which is
+  what `gist` extracts. Anything that *displays* the queue (briefing "Next up", "Next 3") must
+  use `gist`, not `title`, until the stored column is repaired.
+- **The `claimed_by` filter is SES-86 phase 1 — claim-on-pick (John, 2026-08-21, live in chat:
+  tickets are the coordination point across ALL sessions, manual and scheduled).** A claimed
+  ticket is invisible to selection until its claim expires (6h — decision 10, not
+  step 0b's 24h silent-cycle bar). See the claim step below.
+- **`id` is the final tie-break, and `backlog_id` is NOT unique (`SES-86` phase 2, found live by
+  its own QA).** The sixth and last `ORDER BY` clause is the primary key. It exists because
+  `backlog_id` carries no unique constraint and **`CHI-48` occupies two rows** (queue 152/153;
+  filed as `SES-97`). Two rows identical on all five preceding keys make `row_number()`
+  **non-deterministic** for that pair, so the renumber could swap them and report work on a board
+  where nothing moved — measured: `550 → 0` (which looked like idempotence and was luck), then
+  `435 → 2 → 0`. Adding `id` changes no position that was ever well-defined; it only decides ties
+  that previously had no defined answer. **Do not drop it**, and do not assume a ticket ID
+  identifies one row: `UPDATE … WHERE backlog_id = 'CHI-48'` writes both.
+
+### M — WHY A SHIP NEEDED ONE AT ALL, measured by the M6 milestone gate re
+
+*Moved from `docs/runbooks/runner-cycle.md` lines 3471-3476, `AGT-558` `v7.0.1179`, verbatim. sha256 `767c5c88630700509570df5c4776b9b550fd7e2e8df5f857aebfb593fe0efc92`.*
+
+  **WHY A SHIP NEEDED ONE AT ALL, measured by the M6 milestone gate review (decision `c3e86310`,
+  2026-09-02) rather than argued.** This close-out wrote a status and recorded nothing, and 7b said
+  a ship's Reverse *"lives on the ship card"* — the card tap `SES-285` retired on 2026-09-01. So a
+  shipped change had **no** live Reverse, and because `reverse_decision()` is the only demote, a bad
+  ship could not cost the ladder a rung: the charter's *"a Reverse spike auto-narrows the ladder —
+  autonomy is elastic, never ratcheted"* had no live input for shipped work at all.
+
+### N — WHY THIS PARAGRAPH CHANGED, and it is the whole of `SES-308`. This
+
+*Moved from `docs/runbooks/runner-cycle.md` lines 3741-3752, `AGT-558` `v7.0.1179`, verbatim. sha256 `789ee5928d9056682bcd24c7ac62b1b2ce51caf1385d8b6ae9bb01f38d4b8686`.*
+
+**WHY THIS PARAGRAPH CHANGED, and it is the whole of `SES-308`.** This step used to say exit 1
+meant signatures to file, and *"only then"* re-run with `--apply`. But **a confirmed fix is by
+definition a run with nothing new to file** — the failure stopped, so there is no detection — and
+the dry run therefore exited **0** and no unattended cycle ever re-ran with `--apply`. The verdict
+was computed, printed in the engine's `fix-confirmation:` line, and discarded, every cycle, since
+`SES-276`. Measured at this ship rather than argued: every row in `public.runner_heal_signatures`
+carried `updated_at = 2026-09-02T16:14:42Z` — the one supervised `SES-277` drill cycle — so **no
+unattended cycle had ever written signature state at all**. Two things shipped with it: a signature
+already in state `recurred` no longer re-reports the same reappearance on every run (it would have
+made every fire re-apply and re-increment `recurrence_count`), and `--apply` no longer demands
+`--backlog-ids` up front — that gate ran *before* the nothing-to-file branch, so the verdict-only
+re-run this paragraph now instructs would have exited 2 every time.
+
+### O — Measured before a line changed, and the ticket under-counted it 20
+
+*Moved from `docs/runbooks/runner-cycle.md` lines 4059-4066, `AGT-558` `v7.0.1179`, verbatim. sha256 `352004c7371800153727bda72a39451f35c67adcc98e2d2a450216aa9bf29532`.*
+
+**Measured before a line changed, and the ticket under-counted it 20×:** `SES-116` says *"3 of 4
+open gated cards"*; the live census was **63 of 80** non-NULL rows violating, **7 of them
+undecided**. The repair moved every raw string to `display_ref` rather than nulling it (§19v — a
+directive uuid was that row's only copy), which is also what let the CHECK ship **VALID** instead
+of `NOT VALID`: a `NOT VALID` constraint is still enforced on UPDATE, so the 22 unrepairable
+legacy rows would have become **un-updatable** — and the harvest UPDATEs `runner_items` to record
+John's taps. That failure lands on a card he has just tapped, which is the one outcome this table
+must never produce.
+
+### P — Why every gate fails toward stopping, which is what licenses addin
+
+*Moved from `docs/runbooks/runner-cycle.md` lines 4548-4552, `AGT-558` `v7.0.1179`, verbatim. sha256 `ae2f7b63da57e82f14293ee3cd424a025362e75536a091d791b666d84e7f9347`.*
+
+**Why every gate fails toward stopping, which is what licenses adding them.** This step's own
+sentence, below: *a continuation that fails to open is a **note, never a wall** — the cron remains
+the fallback engine.* A chain that stops early loses nothing (the claim expires in 6h, the next
+scheduled fire resumes with a fresh context); a chain that runs too long spends John's tokens and
+buries his briefing in cards he must clear. The costs are asymmetric.
+
+### Q — Three actuators tried to launch the next *session* from inside a c
+
+*Moved from `docs/runbooks/runner-cycle.md` lines 4596-4608, `AGT-558` `v7.0.1179`, verbatim. sha256 `7cdcddb2b6d73c890a84f8281b3f1a499414883d1d5ca533264036f6c2dd1a79`.*
+
+Three actuators tried to launch the next *session* from inside a cycle; all three are dead ends,
+measured live on 2026-08-23, not reasoned: **`fire_trigger`** — refused, *"this routine was
+created via http_api, not by an agent"* (`SES-140`'s original finding). **`create_session`** —
+refused **three times across two parents**, identical message (*"the parent session's permission
+mode is not yet available"*), including once with `permission_mode` passed explicitly, 25 minutes
+into the parent (cycles `72561db3` ×2, `03c19332`). **One-shot `create_trigger`** (the `v7.0.190`
+rung 2) — actually fired at `15:11:36Z` (`trig_015wHzkN7kiEBTdChhYaFVua`) and the launched
+session came up without the git source or a usable tool list (`create_trigger` exposes no
+`sources` / `allowed_tools` parameters) and **never wrote a row** — a silent dead spawn, worse
+than the loud refusal. Anthropic's Claude Code documentation (read 2026-08-23, attended session
+`successional-review`) confirms session-spawning is not a supported pattern; the supported
+pattern for *"work a queue until it is empty"* is one session that keeps working inside itself,
+restarted by the schedule. Which is exactly this step.
+
+### R — What does NOT self-terminate — read this before quoting the ticket
+
+*Moved from `docs/runbooks/runner-cycle.md` lines 4637-4660, `AGT-558` `v7.0.1179`, verbatim. sha256 `11a413a89f8da74a75a236d73b028b8cff6130022d98f4d67b3af356bc952ae1`.*
+
+**What does NOT self-terminate — read this before quoting the ticket's bound (3) to John. REWRITTEN
+`SES-142`, `v7.0.179`, because half of it has been fixed and the other half has not.** The claim
+*"the chain self-terminates; the drain retires at `open_now = 0`"* was false for two independent
+reasons. **The first is now fixed:** `open_now` was computed over the epic's **live** `now` tier,
+which the runner's own filings extended faster than it drained, so the target receded — that is
+`SES-142`, and `open_now` is now the count of John's **named** members still open, a set no cycle
+can add to. `SES-110`, named in the previous version of this paragraph, is `status = 'done'` as of
+this cycle's live read and is no longer a blocker either. **The second was true until `SES-197`
+(`v7.0.238`) and is now HALF true — read the distinction, because the underlying fact has not
+changed:** `drain_epic_next`'s pick predicate still reads `queue` and claims and **never
+`design_status`**, so a `needs-desktop` member — or a legacy `needs-john` / `john-paced` one, both
+of which left `c_flagged` at `SES-281` when `M6-01` **retired** the first and that migration
+**converted** the second — still comes back as a
+`pick` and still gets skipped procedurally at step 5 (`SES-114`; `john-paced` records no skip row —
+`SES-166`). **That is deliberate and must stay** — step 5 needs the flagged member returned so it
+can `record_skip()` and put the ask on John's §10. What changed is the **chain**: tail (8)'s
+`drain_chain_gate()` reads `design_status` on the pick and fails **Gate C**, so the chain is no
+longer bounded by *"Gate A plus the token wall"* — it stops at the first continuation whose only
+work is a decision John owes, or after `chain_max_noship_streak` cycles that ship nothing.
+Said plainly for John: when every remaining named member is flagged `needs-desktop` (or carries one
+of the two flags **retired** / **converted** out of `c_flagged` at `SES-281`, `needs-john` and
+`john-paced`), the drain's finish line is on his briefing page, not in any
+cycle's hands — and **the chain now stops and says so** instead of running until the budget wall
+noticed for it.

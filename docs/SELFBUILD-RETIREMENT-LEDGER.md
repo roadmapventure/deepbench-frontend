@@ -1279,3 +1279,42 @@ Trim in the SES-164 shape; full stamp-by-stamp detail in the SES-171 delivery re
   column, so a reversal restores all four **verified** (`restored`, not `restored_unverified`) —
   read from `pg_get_functiondef` this session, not recalled. The doc halves are git only:
   `git log --follow --` the three files above.
+
+### 56. `runner-cycle.md` — eighteen more rationale passages moved to `docs/SESSIONS.md` (`AGT-558`)
+- **Said:** eighteen whole passages, archived byte-for-byte with a `sha256` each, **20,425 B out**
+  against **1,308 B of pointers in** — the runbook **380,915 → 361,798 B**. Five from Phase 1
+  (entries A–E: why the scheduler gate is a gate and not a cron change; why the SQL leaves an
+  instruction instead of carrying it out; why the CST day boundary is not cosmetic; why only a
+  night→morning pair counts; and the `SES-33` gap on the other side), eight from Phase 2
+  (F–M: where the conclusion comes from; John's own re-scope of the "email or text" ticket; the
+  gap-between-fires measurement; the three things a later editor must not undo; the epic-as-FK and
+  scope argument; why layer 2 stopped being prose; why the class is ordered numerically and never
+  lexically; and why a ship needed a card at all), and five from Phase 3 (N–R: why `SES-308`'s
+  paragraph changed; the pre-change measurement the ticket under-counted; why every gate fails
+  toward stopping; the three actuators that tried to launch the next session from inside a cycle;
+  and what does NOT self-terminate).
+- **Lived:** `docs/runbooks/runner-cycle.md`, at the eighteen sites now holding a one-line pointer
+  (`grep -c '(Archived verbatim:'` → **18**), spread across Phase 1, Phase 2 and Phase 3.
+- **Why retired:** the same test as entry 51 (`SES-336`) — a sentence that tells the ORCHESTRATOR
+  when to act stays; a sentence that tells a ROLE how to judge goes to that role's Skills; a
+  sentence that is HISTORY goes to `docs/SESSIONS.md`. All eighteen are history: past measurements,
+  censuses, incident narratives and records of superseded wording. Every cycle pays to read them
+  and none of them changes what a cycle does. The forcing function is `audit_findings` `53604f9a`
+  (and the identically-worded `0124efe2`, `a9b088c9`), all `ticketed` to `AGT-558`: "Acceptance:
+  runner-cycle.md at least 19,049 bytes under 380,980, the pin gone, and each cut recorded." The
+  pin went at `v7.0.1143`; the bytes did not — `scripts/audit-headroom.js` read `free=64` against
+  that 19,049 B floor and raised `config-headroom: 1 finding(s)`. After this move it reads
+  `free=19181` and `config-headroom: 0 finding(s)`: the floor is met, **but by only 132 B**. The
+  next bytes have to come from a step moving home, not from more rationale — there is almost none
+  left to move.
+- **Survives:** `docs/SESSIONS.md`, appendix *"`runner-cycle.md` rationale retired by `AGT-558`
+  (v7.0.1179, 2026-12-05)"*, **entries A–R, verbatim with a `sha256` per passage** and the source
+  line range each came from. Each left a one-line pointer in the runbook naming its entry, so the
+  fact is still findable from the step it belonged to. Nothing was summarised and nothing was
+  deleted. `tests/regression/agt-558-governance-cleanse.test.mjs` arm **G archive** pins all three
+  directions: the id list joins to `ABCDEFGHIJKLMNOPQR`, each entry's body hashes to the `sha256`
+  printed with it, the runbook holds the pointer, and the runbook does **not** hold the body.
+- **Restore:** `git revert <this commit>` — the whole slice is repo-only, no agent row and no
+  migration, so the revert restores the runbook, the appendix, the three byte pins and this entry
+  together. To restore one passage alone, cut its entry from the `AGT-558` appendix and paste it
+  over its pointer; the `sha256` printed with the entry proves the paste is the original.

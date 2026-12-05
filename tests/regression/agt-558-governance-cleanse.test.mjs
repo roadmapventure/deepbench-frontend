@@ -1,3 +1,4 @@
+// DeepBench v7.0.1179 | tests/regression/agt-558-governance-cleanse.test.mjs | AGT-558 -- 18 passages archived
 // DeepBench v7.0.1143 | tests/regression/agt-558-governance-cleanse.test.mjs | AGT-558 -- arm F: the idle ceiling
 // DeepBench v7.0.1138 | tests/regression/agt-558-governance-cleanse.test.mjs | AGT-558
 //
@@ -41,6 +42,7 @@
 // Pre-build this file fails at import: scripts/audit-cleanse.js exports no `checkIdleCeilings`.
 
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -185,6 +187,81 @@ export default async function run() {
     assert.deepEqual(checkIdleCeilings({}), [], "no history is no finding, not a throw");
     assert.equal(runChecks({ rules: RULES, docs: DOCS, tests: TESTS }).length, 2,
       "runChecks with no history key reports the superseded block and the dead pin and nothing else");
+  });
+
+  // --- G. the eighteen archived passages are verbatim, pointed at, and gone from the runbook -----
+  // AGT-558 moved 18 rationale passages out of runner-cycle.md (380915 -> 361798 B) into the
+  // docs/SESSIONS.md appendix. An archive is only an archive if all three directions hold at once:
+  // the body still hashes to the sha256 it was stamped with, the step it left still names its
+  // entry, and the runbook no longer carries the body. Each direction gets its own in-memory
+  // mutant, because a checker that cannot fail is the vacuous guard LOO-013 is written from.
+  await arm("G archive", async () => {
+    const AP = "## Appendix — `runner-cycle.md` rationale retired by `AGT-558`";
+    const sessions = fs.readFileSync(path.join(ROOT, "docs/SESSIONS.md"), "utf8").replace(/\r\n/g, "\n");
+    const runbook = fs.readFileSync(path.join(ROOT, "docs/runbooks/runner-cycle.md"), "utf8").replace(/\r\n/g, "\n");
+
+    // The appendix block: from its heading to the next top-level section, or to EOF when it is last.
+    const slice = text => {
+      const at = text.indexOf(AP);
+      if (at < 0) return "";
+      const rest = text.slice(at);
+      const end = rest.indexOf("\n## ", 1);
+      return end < 0 ? rest : rest.slice(0, end);
+    };
+    const idsOf = block => [...block.matchAll(/^### ([A-Z]) — /gm)].map(m => m[1]).join("");
+
+    // The grader, run over text in memory so the controls below can mutate a copy, never the tree.
+    const graded = (sessionsText, runbookText) => {
+      const faults = [];
+      const block = slice(sessionsText);
+      for (const seg of block.split(/(?=^### [A-Z] — )/m).slice(1)) {
+        const id = seg.match(/^### ([A-Z]) — /)[1];
+        const stamp = seg.match(/^\*Moved from .*sha256 `([0-9a-f]{64})`\.\*$/m);
+        if (!stamp) { faults.push(`${id}: no sha256 stamp line`); continue; }
+        const body = seg.slice(stamp.index + stamp[0].length).replace(/^\n+/, "").replace(/\n+$/, "");
+        // (i) verbatim: the archived body still hashes to the digest it was stamped with.
+        const got = crypto.createHash("sha256").update(body).digest("hex");
+        if (got !== stamp[1]) faults.push(`${id}: body sha256 ${got.slice(0, 16)} != stamped ${stamp[1].slice(0, 16)}`);
+        // (ii) findable: the step it left still names this entry.
+        if (!runbookText.includes(`appendix \`AGT-558\`, entry ${id}.`)) faults.push(`${id}: no pointer in the runbook`);
+        // (iii) moved, not copied: the runbook does not still carry the body.
+        if (runbookText.includes(body)) faults.push(`${id}: body still in the runbook`);
+      }
+      return faults;
+    };
+
+    assert.equal(idsOf(slice(sessions)), "ABCDEFGHIJKLMNOPQR",
+      `the appendix holds exactly entries A-R, in order (got "${idsOf(slice(sessions))}")`);
+    assert.deepEqual(graded(sessions, runbook), [],
+      "all 18 passages: body hashes to its stamp, pointer present, body gone from the runbook");
+
+    // CONTROLS, in memory -- each mutates one direction for ONE id and must fail only that one.
+    const segs = new Map(slice(sessions).split(/(?=^### [A-Z] — )/m).slice(1)
+      .map(s => [s.match(/^### ([A-Z]) — /)[1], s]));
+    const seg = id => segs.get(id);
+    const bodyOf = id => {
+      const s = seg(id), st = s.match(/^\*Moved from .*sha256 `([0-9a-f]{64})`\.\*$/m);
+      return s.slice(st.index + st[0].length).replace(/^\n+/, "").replace(/\n+$/, "");
+    };
+
+    const tampered = sessions.replace(seg("C"), seg("C").replace(/\n+$/, "") + ".\n\n");
+    assert.deepEqual(graded(tampered, runbook).filter(f => f.startsWith("C:")).length, 1,
+      "(i) control: one byte appended to entry C's archived body is caught by its own sha256");
+
+    const unpointed = runbook.replace("appendix `AGT-558`, entry K.", "appendix `AGT-558`, entry K,");
+    assert.deepEqual(graded(sessions, unpointed), ["K: no pointer in the runbook"],
+      "(ii) control: entry K's pointer broken in the runbook is caught, and only for K");
+
+    const pastedBack = runbook.replace(
+      "*(Archived verbatim: `docs/SESSIONS.md`, appendix `AGT-558`, entry P.)*",
+      `*(Archived verbatim: \`docs/SESSIONS.md\`, appendix \`AGT-558\`, entry P.)*\n\n${bodyOf("P")}`);
+    assert.deepEqual(graded(sessions, pastedBack), ["P: body still in the runbook"],
+      "(iii) control: entry P's body pasted back into the runbook is caught, and only for P");
+
+    // And the archive is not an empty set wearing the right shape: a tree with no appendix grades
+    // zero entries, which is why the id-list assertion above carries the weight it does.
+    assert.deepEqual(graded("# nothing\n", runbook), [], "no appendix is zero entries, not a throw");
+    assert.equal(idsOf(slice("# nothing\n")), "", "and its id list is empty -- the before-T1 state");
   });
 
   assert.deepEqual(failures, [], `${failures.length} arm(s) failed:\n  ${failures.join("\n  ")}`);
