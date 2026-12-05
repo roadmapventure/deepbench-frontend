@@ -44,11 +44,11 @@
 > standing filing rules — and is maintained by hand, deliberately.
 
 <!-- BEGIN GENERATED — scripts/render-standing-brief.js — do not hand-edit inside this block -->
-## Live board state — generated, do not hand-edit — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST)*
+## Live board state — generated, do not hand-edit — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST)*
 
 > Rendered from the tables by `scripts/render-standing-brief.js` at every ship. **Every number below is derived; nothing here is maintained by hand.** The judgment prose beneath this block is the opposite — hand-maintained, deliberately, and this script never writes outside these markers. Where the two disagree about a number, this block is right and the sentence below is stale: say so rather than reconciling them by hand.
 
-**Board census** — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST).* **550 open tickets**, 522 numbered, **28 open-but-unnumbered**, 1000 rows total.
+**Board census** — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST).* **550 open tickets**, 522 numbered, **28 open-but-unnumbered**, 1000 rows total.
 
 | `status` | rows | share of board |
 |---|---:|---:|
@@ -59,31 +59,31 @@
 | `removed` | 95 | 9.5% |
 | `partial` | 37 | 3.7% |
 
-**`design_status` among OPEN tickets** — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST).* Reads for selection (`SES-114`); `NULL` is *not* `auto`, it is not-yet-triaged and no cycle may backfill it.
+**`design_status` among OPEN tickets** — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST).* Reads for selection (`SES-114`); `NULL` is *not* `auto`, it is not-yet-triaged and no cycle may backfill it.
 
 | `design_status` | open rows | selection effect |
 |---|---:|---|
-| `NULL` | 483 | full ceremony — not yet triaged |
-| `designed` | 27 | **not a skip** — build from `kickoff_link` (step 6 fast path) |
+| `NULL` | 484 | full ceremony — not yet triaged |
+| `designed` | 26 | **not a skip** — build from `kickoff_link` (step 6 fast path) |
 | `needs-decision` | 25 | — |
 | `needs-desktop` | 15 | skipped, `record_skip()` — needs a session John attends (B39) |
 
-**Scheduler and automation settings** — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST).* §2b of the briefing, John's own switches, binding via `scheduler_gate()` at step 1b:
+**Scheduler and automation settings** — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST).* §2b of the briefing, John's own switches, binding via `scheduler_gate()` at step 1b:
 
 - Scheduler: **on**, every **1 hour** on John's clock grid (America/Chicago hours divisible by the interval — `SES-151`, DST-proof).
 - Cron minute **40**, manual-fire tolerance **±10 min** (a start outside it is treated as a manual fire and is never paced).
 - Standing daily max: **196M tokens**. This is rung 3 of five, **below** the 48h stale floor: a standing number must not defeat the staleness brake.
 
-**Standing epic drain** — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST).* Created only by John; the runner may read one, never write one (`drain_epic_next()` property 5). The finish line is drawn from the members he **named** (`runner_drain_scope`), never the live `now` tier (`SES-142`) — and within that list it is the members a milestone **gate ruled required** (`milestone_required`, `SES-310`) whenever the list carries such a ruling, every named member otherwise.
+**Standing epic drain** — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST).* Created only by John; the runner may read one, never write one (`drain_epic_next()` property 5). The finish line is drawn from the members he **named** (`runner_drain_scope`), never the live `now` tier (`SES-142`) — and within that list it is the members a milestone **gate ruled required** (`milestone_required`, `SES-310`) whenever the list carries such a ruling, every named member otherwise.
 
 - **No drain standing.** Selection is the class-sorted board exactly as it is with no drain declared.
 
-**Proposed projects** — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST).* A project whose batch finished proposes the next one (`AGT-240`): The Auditor grades what it built, The Development Manager proposes ONE project with its tickets and why. Its tickets are normal backlog rows the runner does not pick until you say yes. **1 proposed.**
+**Proposed projects** — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST).* A project whose batch finished proposes the next one (`AGT-240`): The Auditor grades what it built, The Development Manager proposes ONE project with its tickets and why. Its tickets are normal backlog rows the runner does not pick until you say yes. **1 proposed.**
 
 - **`trusted-audit-checks`** — Trusted Audit Checks: **5 ticket(s)** (2 P10 - Tooling, 3 P9 - Bug Fixes), 12 predicted cycle(s), proposed Nov 14, 6:57 AM CST. Why: Today you cannot tell whether the platform's own checks are telling you anything: only 2 of the 319 cycle rows in the last seven days produced a run review, the one failing CI job has been red since 2026-08-31 and has never been filed because its evidence is mixed, the unclosed-delivery check flags 166 of 170 delivered rows from a column the ship never touches, and a model setting the family reje…
 - **Your yes starts it** — in a session, with your words verbatim: `select public.start_proposed_project('<slug>', '<your words>', '<session name>');` It flips the project to `executing` and locks its list; only a session can run it.
 
-**Open decisions** — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST).* Decisions made under `M6-02` that are still inside their reversal window (`runner_settings.reversal_window_hours` = 72h). Silence finalises them; to reverse one, run the line beside it (`docs/runbooks/session-setup.md` § Reversing a decision).
+**Open decisions** — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST).* Decisions made under `M6-02` that are still inside their reversal window (`runner_settings.reversal_window_hours` = 72h). Silence finalises them; to reverse one, run the line beside it (`docs/runbooks/session-setup.md` § Reversing a decision).
 
 - `199f27ef` · ship · `AGT-281` · AGT-281 shipped at v7.0.741 (b33e89492cd2bf2f875ee00b16921bbd5bc4ab90) on verdict 94e15346-ebcd-4887-9a3a-21004122e93f · finalises Oct 5, 4:25 AM CST · `select public.reverse_decision('199f27ef-218c-4e56-991c-98992aaea425','John','<why>');`
 - `669ac20f` · ship · `AGT-642` · AGT-642 shipped at v7.0.1004 (52ea169f) attended: a blocked ticket stops the line · finalises Nov 14, 1:08 PM CST · `select public.reverse_decision('669ac20f-61c9-4f2f-ab92-040213bee765','John','<why>');`
@@ -327,6 +327,7 @@
 - `5e27f5ef` · leverage · — · AGT-238 leverage first: AGT-363, AGT-608, AGT-437, AGT-622, AGT-576, AGT-788 marked as leverage -- outranks project ord… · finalises Dec 8, 11:39 AM CST · `select public.reverse_decision('5e27f5ef-fdf0-4a46-9784-a9b67df51014','John','<why>');`
 - `36503427` · concurrency · — · AGT-238 concurrency from the corpus: 2 project(s) executing in the order tooling, dev-manager-capabilities · finalises Dec 8, 11:39 AM CST · `select public.reverse_decision('36503427-9fd6-4da0-a648-8f3ec3fe8786','John','<why>');`
 - `ee7466ae` · rollback · `AGT-363` · Auto-rollback executed: ci-red on d022ede was reverted forward (revert-and-card) · finalises Dec 8, 12:20 PM CST · `select public.reverse_decision('ee7466ae-5d7b-43da-82e3-4b55e0a52244','John','<why>');`
+- `87dc1902` · gate · — · Gate cards ruled by cycle c6d377f2-f18c-4b11-9ae5-33ca96d38cc6: 1 card(s) — {"john": 0, "accept": 0, "rework": 1, "reti… · finalises Dec 8, 12:29 PM CST · `select public.reverse_decision('87dc1902-90cc-4fd5-949b-69d2ddfe1fee','John','<why>');`
 - `40e8720c` · finding · — · scripts/run-project.js pass two refuses its own caller: the own-claim path recognises the cycle holds the pick, then ru… · finalises Dec 11, 1:27 AM CST · `select public.reverse_decision('40e8720c-e356-4441-be0d-3a020d18f698','John','<why>');`
 - `84a8bdaf` · finding · — · The token measurement path the day wall depends on is unavailable on this build, so every chained continuation now wall… · finalises Dec 11, 1:30 AM CST · `select public.reverse_decision('84a8bdaf-facc-4ee3-832e-63e5892bbad4','John','<why>');`
 - `f1dc7155` · synthesis · — · Victoria daily: 6 lists worked, 47 tickets validated and 71 graded, 8 homed into the two active projects; fives outside… · finalises Dec 11, 6:06 AM CST · `select public.reverse_decision('f1dc7155-c21d-4af5-85f6-9a8727ae2ad6','John','<why>');`
@@ -334,11 +335,11 @@
 
 **432 final this week, 193 reversed this week** — *this week* is a **rolling 7 days** back from the stamp, not a calendar week and not a Friday-07:00Z reset: no such weekly-reset helper exists in this file or anywhere in `scripts/`, so a rolling window is what is used and is labelled as one. A reversal is the strongest negative signal the ladder takes (`M6-07`), so the second number is the one to read first.
 
-**Decided for you** — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST).* What the runner DECIDED on your behalf, by CST day (`governance_rules.MANAGER-DECIDES-BY-DEFAULT`: *a daily list of what was decided, not questions*), with the questions that reached you anyway counted beside it — target zero. Not the `Open decisions` group above: that one is the undo list and drops a decision the moment it finalises; this one is the record of the day and keeps it. **151 decided on 2026-12-05**; **3 question(s) reached you in the last 7 days — target zero**; 0 still open.
+**Decided for you** — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST).* What the runner DECIDED on your behalf, by CST day (`governance_rules.MANAGER-DECIDES-BY-DEFAULT`: *a daily list of what was decided, not questions*), with the questions that reached you anyway counted beside it — target zero. Not the `Open decisions` group above: that one is the undo list and drops a decision the moment it finalises; this one is the record of the day and keeps it. **152 decided on 2026-12-05**; **3 question(s) reached you in the last 7 days — target zero**; 0 still open.
 
 | CST day | decided | reversed | questions to you |
 |---|---:|---:|---:|
-| `2026-12-05` | 151 | 15 | 0 |
+| `2026-12-05` | 152 | 15 | 0 |
 | `2026-12-04` | 267 | 28 | 1 |
 | `2026-12-03` | 37 | 9 | 0 |
 | `2026-12-02` | 0 | 0 | 0 |
@@ -346,8 +347,9 @@
 | `2026-11-30` | 333 | 123 | 2 |
 | `2026-11-29` | 31 | 0 | 0 |
 
-**The 151 decided on 2026-12-05** — newest first.
+**The 152 decided on 2026-12-05** — newest first.
 
+- `87dc1902` · gate · — · Gate cards ruled by cycle c6d377f2-f18c-4b11-9ae5-33ca96d38cc6: 1 card(s) — {"john": 0, "accept": 0, "rework": 1, "reti… · open
 - `ee7466ae` · rollback · `AGT-363` · Auto-rollback executed: ci-red on d022ede was reverted forward (revert-and-card) · open
 - `36503427` · concurrency · — · AGT-238 concurrency from the corpus: 2 project(s) executing in the order tooling, dev-manager-capabilities · open
 - `5e27f5ef` · leverage · — · AGT-238 leverage first: AGT-363, AGT-608, AGT-437, AGT-622, AGT-576, AGT-788 marked as leverage -- outranks project ord… · open
@@ -372,10 +374,9 @@
 - `5b439bf7` · ticket-status · `AGT-380` · Close-out: AGT-380 settles 'partial' · open
 - `e269955f` · agent-row · `AGT-380` · AGT-380 gated before build: the agt-424 coupling was CAPTURED, not fixed now · open
 - `09a17143` · agent-row · `AGT-380` · AGT-380 designed: kickoff v7.0.1173 committed as 277e08c · open
-- `e3d37821` · filing · — · Audit review 2026-W49: 1 findings → 0 tickets, 0 not-a-defect, 0 carried, 0 escalated · open
-- …and 126 more decided that day · `select id, kind, backlog_id, summary, status from public.runner_decisions where (decided_at at time zone 'America/Chicago')::date = '2026-12-05' order by decided_at desc;`
+- …and 127 more decided that day · `select id, kind, backlog_id, summary, status from public.runner_decisions where (decided_at at time zone 'America/Chicago')::date = '2026-12-05' order by decided_at desc;`
 
-**Judgment classes** — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST).* What the corpus currently holds per pull test, live from `public.judgment_class_census` (`SES-84`; the same view `SES-159` reads). Ratification is a standing metric (John, 2026-08-23: a class is never finished being learned), never a finish line.
+**Judgment classes** — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST).* What the corpus currently holds per pull test, live from `public.judgment_class_census` (`SES-84`; the same view `SES-159` reads). Ratification is a standing metric (John, 2026-08-23: a class is never finished being learned), never a finish line.
 
 | class | ratified | proposed | rejected | total |
 |---|---:|---:|---:|---:|
@@ -390,9 +391,9 @@
 - Newest proposed root claim for P3: `VC-SYN-001` — Investor value is the least-defined product goal because nobody has yet said what an investor would check. The drafts agree on one reading: the buyer is a skep…
 - Newest proposed root claim for P4: `VC-ROOT-004` — New features that win new customers. The bar is buy-pull — functionality that makes a customer say "I have to buy this." Administrative capability (accounts, b…
 
-**John-model** — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST).* How often a decision that leaned on a standing pattern of John's stood unreversed through its window, live from `public.john_model_signal` (`SES-004`; the criteria are `public.decision_patterns`, exported from `docs/JOHN-DECISION-PATTERNS.md`). A rate binds only from 30 finalised-or-reversed decisions (M7 gate, ruling iii).
+**John-model** — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST).* How often a decision that leaned on a standing pattern of John's stood unreversed through its window, live from `public.john_model_signal` (`SES-004`; the criteria are `public.decision_patterns`, exported from `docs/JOHN-DECISION-PATTERNS.md`). A rate binds only from 30 finalised-or-reversed decisions (M7 gate, ruling iii).
 
-- **99.7% agreement** over 2362 finalised-or-reversed decisions (2354 finalised unreversed, 8 reversed; 162 still open, 2524 citing in total). A reversal is the strongest negative signal the ladder takes, so the second number is the one to read first.
+- **99.7% agreement** over 2362 finalised-or-reversed decisions (2354 finalised unreversed, 8 reversed; 163 still open, 2525 citing in total). A reversal is the strongest negative signal the ladder takes, so the second number is the one to read first.
 
 | criterion | citing | final unreversed | reversed | open | rate |
 |---|---:|---:|---:|---:|---:|
@@ -400,11 +401,11 @@
 | `pattern:9` Never spend a model call where a deterministic mechanism serves. | 511 | 459 | 1 | 51 | 99.8% |
 | `pattern:14` When two code paths compute the same thing, build one shared core they both cal… | 369 | 345 | 0 | 24 | 100% |
 | `pattern:167` The staff decide (fix now / later with a home / drop with evidence); John keeps… | 259 | 244 | 1 | 14 | 99.6% |
-| `pattern:162` A check grades the change, never the live world. | 257 | 243 | 1 | 13 | 99.6% |
+| `pattern:162` A check grades the change, never the live world. | 258 | 243 | 1 | 14 | 99.6% |
 
 - A per-pattern `—` is not a zero: that criterion has not reached 30 finalised-or-reversed citations of its own, so it carries counts and no rate.
 
-**Invention in use** — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST).* Criterion 7 (`docs/SELFBUILD-CHARTER.md`): at least one platform-originated feature — the Bench Report Card judge (`LOG-143`) — is measurably used by real visitors, live from `public.report_card_usage`. Counts only, never a rate.
+**Invention in use** — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST).* Criterion 7 (`docs/SELFBUILD-CHARTER.md`): at least one platform-originated feature — the Bench Report Card judge (`LOG-143`) — is measurably used by real visitors, live from `public.report_card_usage`. Counts only, never a rate.
 
 - **7d:** 0 judge runs, 0 by real visitors (0 distinct).
 - **30d:** 0 judge runs, 0 by real visitors (0 distinct).
@@ -412,7 +413,7 @@
 
 - *no real-visitor use yet.*
 
-**Board by served class** — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST).* Which class each open ticket SERVES under the served-class test (`VC-MISSION-033`), ruled by The Prioritizer's `classify-ticket` and stored on `backlog_items.supports_class` — a ticket's own class is a different question and is not restated here.
+**Board by served class** — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST).* Which class each open ticket SERVES under the served-class test (`VC-MISSION-033`), ruled by The Prioritizer's `classify-ticket` and stored on `backlog_items.supports_class` — a ticket's own class is a different question and is not restated here.
 
 | serves | open tickets |
 |---|---:|
@@ -434,7 +435,7 @@
 
 - Last scheduled re-rank: Dec 5, 1:46 AM CST.
 
-**Governance agents, last 7 days** — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST).* Whether the platform's own agents (`agents.lane = 'governance'`) are doing the development work, live from `public.governance_agent_usage` and `public.ship_handoff_census` (`SES-360`). A **rolling 7 days** back from render time, like the decision counts above. Counts and token sums only, never a rate.
+**Governance agents, last 7 days** — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST).* Whether the platform's own agents (`agents.lane = 'governance'`) are doing the development work, live from `public.governance_agent_usage` and `public.ship_handoff_census` (`SES-360`). A **rolling 7 days** back from render time, like the decision counts above. Counts and token sums only, never a rate.
 
 | role | source | calls | input tokens | output tokens |
 |---|---|---:|---:|---:|
@@ -452,7 +453,7 @@
 - **Ships with all four handoff rows: 22 of 32** ships in the window (`SES-345`'s four: `automation_rank`, `kickoff_link`, a per-ticket push sha, a verdict row). Missing per leg: kickoff_link 0, per-ticket sha 0, automation_rank 10, verdict 0.
 - *unlabelled* is a NULL `call_source` — the pre-attribution unknown, never read as automation (`LOG-128`); `untokened` rows carry no token counts at all (deterministic handler rows), so a large call count beside a small token sum is that, not a cheap model.
 
-**Auditor's ledger** — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST).* What `public.audit_findings` (`AGT-70`) holds and what has left it for the board. Counts only, never a rate. Latest week 2026-W49: **197 findings (34 open · 0 resolved · 4 not a defect)** — **0 ruled** open findings (a ruled, open, `high` row is what `tripwire-to-backlog.js --from-ledger` files, at most 3 per ISO week); **0 filed** to the board from the ledger so far (`source_file = 'audit-ledger'`).
+**Auditor's ledger** — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST).* What `public.audit_findings` (`AGT-70`) holds and what has left it for the board. Counts only, never a rate. Latest week 2026-W49: **198 findings (35 open · 0 resolved · 4 not a defect)** — **0 ruled** open findings (a ruled, open, `high` row is what `tripwire-to-backlog.js --from-ledger` files, at most 3 per ISO week); **0 filed** to the board from the ledger so far (`source_file = 'audit-ledger'`).
 
 | fingerprint | kind | confidence | fact | ruled |
 |---|---|---|---|---|
@@ -477,6 +478,7 @@
 | `a32154403dbb74f0` | other | high | assignment differs from the queue head | — |
 | `a87f9d5926357cd5` | other | high | the task context handed the designer no scope ruling, so the design met a retir… | — |
 | `b39b638c73632250` | other | high | assignment differs from the queue head | — |
+| `bab668da775c19ae` | other | high | The pre-push QA bar and the verifier's approval do not run the private-info sca… | — |
 | `144c4a8282b734ae` | contradiction | medium | How much of the v7.0.1144 kickoff must change to drop passage I: the card says… | — |
 | `1adde71f9d282e3b` | other | medium | a blocked delivery's verdict states this gate; no root cause is recorded | — |
 | `3d6e0c3bc6bcbbed` | stale-or-irrelevant | medium | A defect the Builder names mid-build is either fixed now or captured as a findi… | — |
@@ -493,7 +495,7 @@
 
 - *A finding leaves this table only by John's ruling — `resolved`, `not-a-defect`, or ruled and left `open` to file. Candidates a run found but nobody ingested live in `docs/audits/<week>-candidates.json`, not here.*
 
-**Ticket hygiene, last night** — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST).* What the Ticket Owner (`AGT-79`) left on the board: `public.ticket_owner_findings` open rows by check, the newest `hygiene` decision and the newest nightly cycle row. Counts only, never a rate. **478 open findings** across 11 check(s).
+**Ticket hygiene, last night** — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST).* What the Ticket Owner (`AGT-79`) left on the board: `public.ticket_owner_findings` open rows by check, the newest `hygiene` decision and the newest nightly cycle row. Counts only, never a rate. **478 open findings** across 11 check(s).
 
 | check | open | oldest | nights open |
 |---|---:|---|---:|
@@ -513,21 +515,21 @@
 - Judgment: **the newest night was judged** — 0 unjudged nights on top, over the newest 14 on record.
 - Decision `9614c0c0` · open · Ticket Owner: 9 derivable cell fix(es) on 9 row(s) — cost 4 · claim 0 · type 0 · revalidation 4 · scope rationale 1 · finalises Dec 8, 1:52 AM CST · `select public.reverse_decision('9614c0c0-8d65-445e-82cd-ca00b258f518','John','<why>');`
 
-**Victoria's lists, last Tuesday** — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST).* What the weekly list reorganization (`AGT-281`) ruled: the newest 2 ended `public.runner_cycles` rows whose `notes` carry `SCHEDULED-AGENT: victoria-reorg`, each printing its own run line. One row per LIST, so a Tuesday that ruled both lists shows two. **2 run(s)** on record.
+**Victoria's lists, last Tuesday** — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST).* What the weekly list reorganization (`AGT-281`) ruled: the newest 2 ended `public.runner_cycles` rows whose `notes` carry `SCHEDULED-AGENT: victoria-reorg`, each printing its own run line. One row per LIST, so a Tuesday that ruled both lists shows two. **2 run(s)** on record.
 
 - security: 1 items into 0 needs, 0 turned down; top 3: none · Dec 5, 5:37 AM CST
 - backlog-intake: 11 items into 5 needs, 0 turned down; top 3: AGT-247(2), SES-306(2), SES-307(2) · Dec 5, 5:27 AM CST
 
 - **0 ticket(s) turned down** across those run(s) — each one sits on `removal proposed` in John's waiting room under its own `removal-proposal` decision, and one `reverse_decision()` returns it to the drain. Nothing on this path ever writes `removed` (`SES-113`).
 
-**Staff watch** — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST).* What the Development Manager (`SES-378`) recorded about the runner's own agents: `public.runner_staff_findings` rows per `agent_id`, with the distinct fingerprints and the distinct CYCLES behind them. Counts only, never a rate. **393 finding(s)** across 2 agent(s).
+**Staff watch** — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST).* What the Development Manager (`SES-378`) recorded about the runner's own agents: `public.runner_staff_findings` rows per `agent_id`, with the distinct fingerprints and the distinct CYCLES behind them. Counts only, never a rate. **394 finding(s)** across 2 agent(s).
 
 | agent | findings | distinct fingerprints | distinct cycles | newest |
 |---|---:|---:|---:|---|
-| `designer` | 357 | 168 | 215 | Dec 5, 12:17 PM CST |
+| `designer` | 358 | 169 | 216 | Dec 5, 12:29 PM CST |
 | `devmanager` | 36 | 8 | 36 | Dec 5, 1:57 AM CST |
 
-**Stalled cycles** — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST).* The permission-stalls step 0b's tripwire (`SES-103`) claimed into `runner_cycles.stall_notified_at` — a ROW, never a push (`JOHN-0925-NOTIFICATIONS-OFF`). `frozen since` is `coalesce(heartbeat_at, started_at)`, the same basis the 20-minute detector and `stall_watchdog()` use (`SES-104`), so a cycle that never reported a heartbeat still reads as a time rather than a blank. **10 reported stall(s)**, 0 still open.
+**Stalled cycles** — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST).* The permission-stalls step 0b's tripwire (`SES-103`) claimed into `runner_cycles.stall_notified_at` — a ROW, never a push (`JOHN-0925-NOTIFICATIONS-OFF`). `frozen since` is `coalesce(heartbeat_at, started_at)`, the same basis the 20-minute detector and `stall_watchdog()` use (`SES-104`), so a cycle that never reported a heartbeat still reads as a time rather than a blank. **10 reported stall(s)**, 0 still open.
 
 | cycle | ticket | last step | frozen since | reported | state |
 |---|---|---|---|---|---|
@@ -542,22 +544,24 @@
 | `84536354` | AGT-770 | shipped to dev; verdict block; delivered | Nov 20, 10:31 PM CST | Nov 21, 1:43 AM CST | failed |
 | `69d0ffbc` | AGT-523 | step 3e — verifier approve 6f63be14 (first run 5c6715a0 blo… | Nov 20, 6:04 PM CST | Nov 21, 1:43 AM CST | failed |
 
-**Wasted cycles** — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST).* The last 7 days of `runner_cycles` with the cause on each row, counted per cause by `runner_waste_by_cause()`. The cause is DERIVED (`runner_cycle_causes`), never a written column, so it is right for the rows already filed; the vocabulary is DATA (`runner_waste_causes`), so `counts as waste` and `candidate` are an INSERT and not a ship. A cycle that MOVED a ticket, a scheduled routine and a run still going are NOT waste -- folding them into one rate is what made `audit_flow_checks()` arm (c)'s old percentage unreadable. **295 cycle(s) in the last 7 days, 40 moved a ticket, 228 wasted (77.3%).**
+**Wasted cycles** — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST).* The last 7 days of `runner_cycles` with the cause on each row, counted per cause by `runner_waste_by_cause()`. The cause is DERIVED (`runner_cycle_causes`), never a written column, so it is right for the rows already filed; the vocabulary is DATA (`runner_waste_causes`), so `counts as waste` and `candidate` are an INSERT and not a ship. A cycle that MOVED a ticket, a scheduled routine and a run still going are NOT waste -- folding them into one rate is what made `audit_flow_checks()` arm (c)'s old percentage unreadable. **296 cycle(s) in the last 7 days, 39 moved a ticket, 229 wasted (77.4%).**
 
 | cause | cycles | counts as waste | candidate |
 |---|---|---|---|
 | `weekly_pace` | 66 | yes | — |
 | `unattributed` | 61 | yes | — |
-| `moved` | 40 | no | — |
+| `moved` | 39 | no | — |
 | `lanes_full` | 37 | yes | — |
 | `routine_run` | 27 | no | — |
 | `weekly_wall` | 27 | yes | — |
 | `lanes_full_self` | 16 | yes | — |
 | `no_budget_row` | 12 | yes | — |
 | `gated` | 8 | yes | AGT-308 |
+| `in_progress` | 1 | no | — |
 | `lanes_full:_live_peer_4b4c209c_holds_the_one_lane` | 1 | yes | — |
+| `reverted` | 1 | yes | — |
 
-**Redesign after refusal** — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST).* The attempt ledger (`runner_refusal_attempts`, AGT-610, John's standing decision 6e94edcb): a ticket the platform's safety check refused is redesigned by the team at most twice, then diagnosed and parked; every row here is information, never a card you must act on. **35 ticket(s) in the ledger, 15 parked after two attempts.**
+**Redesign after refusal** — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST).* The attempt ledger (`runner_refusal_attempts`, AGT-610, John's standing decision 6e94edcb): a ticket the platform's safety check refused is redesigned by the team at most twice, then diagnosed and parked; every row here is information, never a card you must act on. **35 ticket(s) in the ledger, 15 parked after two attempts.**
 
 | ticket | attempts | state | last refusal | feedback |
 |---|---|---|---|---|
@@ -597,7 +601,7 @@
 | SES-349 | 1 | redesign open | —  | — |
 | SES-361 | 0 | parked (attended-only) | —  | — |
 
-**Secret age** — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST).* `runner_secrets` by NAME and `updated_at`; no value is read. **Oldest row: 107 days (`ANTHROPIC_API_KEY`)**, 6 of 12 at or past 90 days.
+**Secret age** — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST).* `runner_secrets` by NAME and `updated_at`; no value is read. **Oldest row: 107 days (`ANTHROPIC_API_KEY`)**, 6 of 12 at or past 90 days.
 
 | key | row last written | days | state |
 |---|---|---|---|
@@ -617,13 +621,12 @@
 - `updated_at` is whatever the last writer of the row left: nothing moves it when a value changes, and no column tells a key from an address or a username.
 - GitHub Actions secrets are not in this table.
 
-**Human gates** — *as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST).* The two reads that say whether anything is waiting on a human: open `backlog_items` carrying `design_status = 'needs-john'`, and `gated_before_build` `runner_items` left with `decision IS NULL` (`M6-01`). Board state, written by no code in this repo — which is why it is REPORTED here and not asserted as a gate by the regression suite. **1 open `needs-john` ticket(s)**, **1 undecided `gated_before_build` card(s)**.
+**Human gates** — *as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST).* The two reads that say whether anything is waiting on a human: open `backlog_items` carrying `design_status = 'needs-john'`, and `gated_before_build` `runner_items` left with `decision IS NULL` (`M6-01`). Board state, written by no code in this repo — which is why it is REPORTED here and not asserted as a gate by the regression suite. **1 open `needs-john` ticket(s)**, **0 undecided `gated_before_build` card(s)**.
 
 - **`needs-john` (1):** `AGT-110`
-- **Undecided gated cards (1):** `d06b4274-ae46-4258-9079-2b14b167554a`
 - *Open is not wrong.* A card nobody has answered yet is a real board state; what it is NOT is a regression, so nothing in the suite goes red for it.
 
-*Provenance: 1000 board rows, payload `sha256:652969e838977a15`, as of 2026-12-05 18:21Z (Dec 5, 12:21 PM CST). The stamp says when this was last read; the sha says whether it still matches the tables. `--check` compares the sha, never the stamp — a refreshed stamp over identical facts is not drift.*
+*Provenance: 1000 board rows, payload `sha256:7db9b407fa6a4c4a`, as of 2026-12-05 18:29Z (Dec 5, 12:29 PM CST). The stamp says when this was last read; the sha says whether it still matches the tables. `--check` compares the sha, never the stamp — a refreshed stamp over identical facts is not drift.*
 <!-- END GENERATED — scripts/render-standing-brief.js -->
 
 **Next session:** none required — the runner is live and works **John's automation queue** (canonical: `docs/RUNNER-GOV-0820-REQUIREMENTS.md`): the queue is the board's leading sort key, not a list to read (`automation_rank`, v7.0.133) — `ORDER BY queue` already honours it. Classes are always written named, **`P1 - Improves John's Skills` → `P10 - Tooling`**; outcomes as plain words (“did not run”, “gated before build”); budget is two-track (API dollars + token governor). John judges from the briefing page. Runner pause: disable `deepbench-runner` at claude.ai/code/routines. **Board census measured 2026-08-23T12:5xZ by runner cycle `363b5138`, taken from the board after its own close-out recompute rather than carried forward:** **561 open tickets, 561 numbered, 0 open-but-unnumbered**, 611 rows total, **the standing Automation drain now has a FIXED finish line** — from `v7.0.179` (`SES-142`) it works the **18 members John named** on directive `b74009ea`, stored as `runner_drain_scope` FK rows, and a ticket filed into the epic *after* that naming **never joins it**: it queues normally and waits for him. The live `now` tier had already drifted to 19 against his 18. `drain_epic_next()` retires when those 18 are `done`/`removed`, and returns the new outcome **`unscoped`** — never a live-tier fallback — for any future drain declared without a list. Queue/drain state as of **v7.0.196** (2026-08-23 ~17:00Z, `successional-review` close-out, 561 rows renumbered): `SES-140` — *the successor fire is refused by the platform* and `SES-151` — *the scheduler runs on John's clock grid* are both **`done`**; the drain's nearest open member `SES-84` — *the vision corpus* (`needs-john`) waits on John's briefing decisions, so cycles step past it (`SES-114`) and work the board (`SES-121` — *shrink the `.claude/`-mutable surface* went `done` at v7.0.198; procedure text now lives in `docs/runbooks/`, cycle-writable). **The board's `title` column is trustworthy for display for the first time** (`SES-91`, v7.0.177): 98 rows that held a bare priority-class string now carry a real authored title, and the only `^P[0-9]+ - ` title left is `ADM-1`, whose title is a real sentence behind a stale class prefix and is deliberately left for `SES-117` to **accommodate** rather than repair. `SES-119` is now `done` (v7.0.184 + v7.0.185): the briefing renders `public.backlog_display_title(title, description)` rather than the read-time `gist` workaround, and **`runner-cycle.md`'s Language block now requires a ticket's title wherever John reads its ID**. Step 5's `gist` expression deliberately stays — it is still correct for any future row filed the old way, and 50 of 562 open numbered tickets still fall back to it. **From v7.0.195 the chain runs IN-SESSION (`SES-140` FINAL)** — a cycle that actually ran one (`shipped`/`gated_before_build`/`reverted`) and whose drain still returns `pick` opens its next `runner_cycles` row (trigger `chained (drain continuation)`) **in the same session** and re-enters the runbook at step 1; session-spawning is retired as platform-unsupported (`runner-cycle.md` tail step (8) carries the evidence). A **wall-stopped cycle continues nothing**, which keeps the budget wall a brake rather than a metronome. Proven live 2026-08-23: cycles `1fcd687e` → `a11c94d2`, the first chained row in the runner's life. **The briefing-redesign epic is finished** — `SES-129`, its last member, shipped in cycle `ed1a5eb3`. **A new filing rule binds from this version:** `runner_items.backlog_id` takes a **bare** ticket id or NULL and is enforced by `ck_runner_items_backlog_id_bare`; the display string belongs in `display_ref`, and the briefing's id chip reads `coalesce(backlog_id, display_ref)` (`SES-116`, v7.0.174 — `runner-cycle.md` step 9). **`design_status` reads for selection (`SES-114`, v7.0.165); among OPEN tickets measured at the v7.0.198 close-out:** 16 `designed` (incl. `SES-101`, flipped from `needs-desktop` — its one remaining edit now lives in `docs/runbooks/session-setup.md` step 3c, cycle-writable), **0 `needs-desktop`**, **1 `needs-john`** (`SES-84`), 546 `NULL` = not yet triaged, deliberately not guessed to `auto`. Measured at the v7.0.198 close-out: **11 of John's 18 named members remain open** (`SES-121` retired from the list by going `done` this session); the only `needs-john` member is `SES-84` — the rest are buildable, the drain reaches them and can retire on them. **`CHI-89`** still holds its queue slot with its removal card undecided — visible to John and skipped by cycles, exactly as `SES-113` intended. **`SES-133` is still open at `partial`** — the other half of John's 2026-08-23 emergencies directive; it sits at queue 251 rather than at the top, because the drain reads the Automation epic's `now` tier in queue order and `SES-133` is not in that epic. **From v7.0.182 John's own switches govern the cadence** (`SES-143`): the briefing's **§2b Automation panel** carries a scheduler checkbox + an every-N-hours box (the generated block above is the only home for their live values — it renders `runner_settings` row 1 fresh each cycle, `SES-151`) and a drain checkbox, and `runner-cycle.md`'s **new step 1b** calls `public.scheduler_gate()` before anything else — a scheduled cycle arriving early closes `did_not_run` with *"paced by your scheduler setting"*, and with the scheduler off it closes *"scheduler off"*. **The cron is John's own routine switch** — a cycle cannot edit its own routine — and **from v7.0.196 (`SES-151`) the gate paces by John's clock grid**: a scheduled fire runs iff its row's `started_at` falls in an America/Chicago hour divisible by `runner_settings.interval_hours` — row 1, read live, never a number written here — and the routine's cron fires in that hour (DST-proof; the mixed-clock elapsed test that wrongly paced 3 of 9 hourly fires is dead, `q-hourly-interval-boundary` answered by ship). Two consequences worth knowing before reading a quiet night as a stall: the gate **fails open** on every unknown, and it governs **scheduled** fires only, so a standing drain's chained continuation cycles run regardless — while the Automation drain stands, **the chain and not the interval is what actually sets the pace**. A manual fire (off the cron grid) is never paced; whether that is what John wants is the one thing the spec leaves open, asked as `q-manual-fire-pacing`. **From v7.0.188 that gate actually fires** (`SES-146`): until then `scheduler_gate()` matched the trigger by exact equality against the bare word `scheduled`, so a cycle passing the verbatim line step 1b asks for — `trigger: scheduled` — fell through to *"not a scheduled cycle"* and skipped **both** the pacing branch and the `scheduler_on = false` branch, and the grid test compared `now()`-at-step-1b rather than the fire time against a hardcoded ±2. Both failed open, so the panel looked live and bound nothing. The trigger is now normalised, the grid is anchored to the cycle row's own `started_at`, and the tolerance is the column `runner_settings.grid_tolerance_min` (10). **Silence is not a “no”** on any open question. **From v7.0.183 the board's open status is `open`, never `missing`** (`SES-118`): `backlog_items_status_check` now allows exactly `('open','partial','done','removal proposed','removed')` and the retired value raises `23514` — 510 rows renamed, `updated_at` deliberately untouched so step 8c's 30-day revalidation sweep still sees the sinking tail. **That consequence closed at v7.0.189** (attended session `ses118-gated`, 2026-08-23): step 3c's INSERT now writes `'open'`, zero `'missing'` literals remain under `.claude/`, and `SES-118` is `done` — its gated card `76564dde` awaits John's decision on the briefing page.
