@@ -1,3 +1,5 @@
+// DeepBench v7.0.1178 | tests/regression/DAT-12-retrieval-scope.js | AGT-437 -- both skipped halves declare through notRun(), naming WHICH credential is missing.
+//
 // DeepBench v6.3.228 | tests/regression/DAT-12-retrieval-scope.js | DAT-12
 // FEATURE: DAT-12 -- SES-009a persistence. A CHI regression run reads whatever the previous run left
 // behind, so two runs are not comparable: every run leaves agent-authored rows in the_library that
@@ -29,7 +31,7 @@ import assert from "assert";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { selfRun } from "./_lib/self-run.js";
+import { selfRun, notRun } from "./_lib/self-run.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, "..", "..");
@@ -145,6 +147,35 @@ async function structural() {
   }
 }
 
+// --- AGT-437 (v7.0.1178): the skipped halves DECLARE, and name WHICH credential is missing -----
+//
+// THE DEFECT, measured on feeddcc rather than reasoned about: this file called notRun() ZERO
+// times, so an uncredentialed `--only=` run printed `regression suite: 2/2 passed` with no
+// `NOT A FULL RUN:` line at all while TWO halves below had not run. run-all.js counts
+// declarations by draining takeNotRun(); a console.log is invisible to it, which is exactly the
+// failure SES-180 (b) built notRun() to end and this file never adopted.
+//
+// AND THE REASON NAMED THE WRONG KEY. The retired text listed all THREE credentials whichever one
+// was absent ("no SUPABASE_URL / SUPABASE_SERVICE_KEY / OPENAI_API_KEY in env"), so a reader with
+// the Supabase pair set could not tell what to supply -- and it pointed at .env.local, which is
+// publishable-only (SES-260) and has OPENAI_API_KEY stripped on copy, so following the hint could
+// never run the arm. missingFrom() names only what is actually unset, and SECRET_ROUTE routes the
+// reader to the one place the key lives.
+//
+// PURE AND EXPORTED so SES-61-suite-invocation.js asserts it uncredentialed, both directions: a
+// reason that names the missing key, and null when none is missing -- the CONTROL without which
+// arm (i) would also pass for a hardcoded string.
+export const LIVE_CORPUS_NEEDS = ["SUPABASE_URL", "SUPABASE_SERVICE_KEY", "OPENAI_API_KEY"];
+export const SECRET_ROUTE =
+  "read each by NAME from public.runner_secrets and export it inline for this command " +
+  "(docs/runbooks/session-setup.md step 1b); .env.local is publishable-only (SES-260)";
+export function missingFrom(env, names = LIVE_CORPUS_NEEDS) { return names.filter(n => !env[n]); }
+export function liveCorpusReason(env) {
+  const missing = missingFrom(env);
+  if (!missing.length) return null;
+  return `${missing.join(", ")} absent -- ${SECRET_ROUTE}. The structural half and the typo-guard short-circuit above DID run.`;
+}
+
 async function liveCorpus() {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_KEY;
@@ -165,10 +196,9 @@ async function liveCorpus() {
   assert.equal(typo.usage, undefined,
     "the guard must SHORT-CIRCUIT -- a `usage` object means an embedding call was made before the check fired");
 
-  if (!url || !key || !openai) {
-    console.log("  [DAT-12] live-corpus half SKIPPED -- no SUPABASE_URL / SUPABASE_SERVICE_KEY / " +
-      "OPENAI_API_KEY in env (run with `node --env-file=.env.local tests/regression/run-all.js` to " +
-      "include it). The structural half and the typo-guard short-circuit above DID run.");
+  const reason = liveCorpusReason(process.env);
+  if (reason) {
+    notRun("(B) DAT-12 live-corpus half -- real queryLibrary() on the baseline corpus", reason);
     return;
   }
 
@@ -228,9 +258,14 @@ async function liveCorpus() {
 async function liveChi() {
   const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
   if (!secret || process.env.DAT12_LIVE_CHI !== "1") {
-    console.log("  [DAT-12] deployed-CHI half SKIPPED -- set DAT12_LIVE_CHI=1 (with " +
-      "VERCEL_AUTOMATION_BYPASS_SECRET in env) to run it. Two real ~60s LLM journeys and real spend; " +
-      "opt-in by design per STANDARDS.md Section 5.");
+    const unset = [];
+    if (!secret) unset.push("VERCEL_AUTOMATION_BYPASS_SECRET absent (read it by NAME from " +
+      "public.runner_secrets and export it inline for this command -- " +
+      "docs/runbooks/session-setup.md step 1b)");
+    if (process.env.DAT12_LIVE_CHI !== "1") unset.push("DAT12_LIVE_CHI is not set to 1");
+    notRun("(C) DAT-12 deployed-CHI half -- two live ~60s CHI journeys",
+      `${unset.join("; ")}. Two real ~60s LLM journeys and real spend, so this half is opt-in by ` +
+      "design per STANDARDS.md Section 5 -- it is NOT a credential gap to repair on a normal run.");
     return;
   }
   const hdrs = { "Content-Type": "application/json", "x-vercel-protection-bypass": secret };

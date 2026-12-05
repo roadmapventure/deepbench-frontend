@@ -1,3 +1,7 @@
+// DeepBench v7.0.1178 | tests/regression/SES-61-suite-invocation.js | AGT-437 -- also pins
+// DAT-12's liveCorpusReason(): the declaration must name WHICH credential is absent, and must
+// be null when none is, so a configured runner declares nothing and the live arm actually runs.
+//
 // DeepBench v7.0.300 | tests/regression/SES-61-suite-invocation.js | SES-207 -- this guard now
 // covers the RENDERED hint as well as the rule. Rule 5 has been right since SES-61; what it could
 // not reach is the bare --env-file= string seven credential-gated tests write into their own
@@ -48,6 +52,11 @@ import {
   selfRun, renderNotRun, repairInvocation, installHintRepair, resetHintRepairNotice,
   BARE_ENV_FILE, SAFE_ENV_FILE, INVOCATION_SPEC,
 } from "./_lib/self-run.js";
+// AGT-437: the reason builder itself, asserted here so the clause runs uncredentialed. Importing
+// DAT-12's module is inert -- its selfRun() fires only when that file is the process entry point.
+import {
+  liveCorpusReason, missingFrom, LIVE_CORPUS_NEEDS,
+} from "./DAT-12-retrieval-scope.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const STANDARDS = path.join(ROOT, "docs/STANDARDS.md");
@@ -311,6 +320,43 @@ export default async function run() {
   assert.strictEqual(target3.log, afterFirst,
     "installHintRepair() double-wrapped an already-wrapped console -- it must detect its own " +
     "wrapper and stand down");
+
+  // --- AGT-437 (v7.0.1178): the declaration names WHICH credential is missing ----------------
+  //
+  // DAT-12's live-corpus reason used to list all three credentials whichever one was absent, and
+  // pointed at .env.local, which is publishable-only -- so a reader with the Supabase pair set was
+  // told to supply keys they already had, from a file that could not hold the one they lacked.
+  // Arm (i) is the real unattended-cycle state; arm (ii) is the CONTROL that gives it teeth,
+  // because (i) alone also passes for a reason hardcoded to mention OPENAI_API_KEY.
+  const pairOnly = { SUPABASE_URL: "u", SUPABASE_SERVICE_KEY: "k" };
+  const pairOnlyMissing = missingFrom(pairOnly);
+  assert.strictEqual(pairOnlyMissing.length, 1,
+    `missingFrom() must name exactly the one credential that is absent, got ${pairOnlyMissing.length}: ` +
+    `${JSON.stringify(pairOnlyMissing)}`);
+  const scopedReason = liveCorpusReason(pairOnly);
+  assert.strictEqual(typeof scopedReason, "string",
+    "liveCorpusReason() must return a reason string when a credential is absent -- a half that " +
+    "cannot run and says nothing is the AGT-437 defect");
+  assert.ok(scopedReason.includes("OPENAI_API_KEY"),
+    `the declaration must NAME the missing credential; got: ${scopedReason}`);
+  assert.ok(!scopedReason.includes("SUPABASE_URL"),
+    "the declaration named SUPABASE_URL while it was SET -- naming every credential whichever one " +
+    `is absent is the defect AGT-437 was filed on; got: ${scopedReason}`);
+
+  // CONTROL. A fully configured runner must declare NOTHING, or the live arm is announced as
+  // skipped on the very runs where it does run -- and every clause above would pass for a builder
+  // that returns its string unconditionally.
+  const configured = Object.fromEntries(LIVE_CORPUS_NEEDS.map(n => [n, "set"]));
+  assert.strictEqual(liveCorpusReason(configured), null,
+    "liveCorpusReason() returned a reason with every credential set -- a configured runner must " +
+    "declare nothing, and without this control arm (i) also passes for a hardcoded string");
+
+  // The route it hands the reader: the secret store by name, never the publishable-only file whose
+  // bare --env-file form renderNotRun() exists to repair.
+  assert.ok(!scopedReason.includes(BARE_ENV_FILE),
+    `the declaration wrote the bare --env-file form renderNotRun() must repair; got: ${scopedReason}`);
+  assert.ok(scopedReason.includes("runner_secrets"),
+    `the declaration must route the reader to runner_secrets, where the key actually lives; got: ${scopedReason}`);
 
   return true;
 }
