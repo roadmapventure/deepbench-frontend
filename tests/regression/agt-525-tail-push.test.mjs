@@ -1,3 +1,4 @@
+// DeepBench v7.0.1186 | tests/regression/agt-525-tail-push.test.mjs | AGT-322 -- RUNBOOK_BYTES re-pinned 362848 -> 363731 (step 4a retires the ordered `--apply` and gains AGT-322's 868 B hand-back paragraph, +883 B), in the same commit as the runbook edit. Measured with wc -c; the kickoff declared 363731 and it measures 363731. 17249 B under agt-138-researcher-routine.test.mjs's one-way 380980 ratchet and under SES-336's 381000 ceiling.
 // DeepBench v7.0.1180 | tests/regression/agt-525-tail-push.test.mjs | AGT-576 -- the dirty pair is expected
 // DeepBench v7.0.1179 | tests/regression/agt-525-tail-push.test.mjs | AGT-558 -- 18 passages archived
 // DeepBench v7.0.1161 | tests/regression/agt-525-tail-push.test.mjs | AGT-716 -- RUNBOOK_BYTES re-pinned 380024 -> 380915 (step 1's one pre-claim call, +891 B), in the same commit as the runbook edit.
@@ -58,7 +59,7 @@ const KICKOFF = "docs/kickoffs/k.md";
 
 // The runbook's declared size. The 4th-file waive on this build was granted on the condition that
 // T3 is byte-neutral, so this number is a ship condition, not a statistic.
-const RUNBOOK_BYTES = 362848;
+const RUNBOOK_BYTES = 363731;
 
 // Arm E's slice bounds and the string that must no longer be inside it.
 const TAIL4_START = "**(4)** re-export the backlog snapshot";

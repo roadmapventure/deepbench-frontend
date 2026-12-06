@@ -1,3 +1,4 @@
+// DeepBench v7.0.1186 | tests/regression/ses-413d-questions-scoreboard.test.mjs | AGT-322 -- BYTES_AT_SHIP re-pinned 362848 -> 363731 (step 4a retires the ordered `--apply` and gains AGT-322's 868 B hand-back paragraph, +883 B), in the same commit as the runbook edit. Measured with wc -c; the kickoff declared 363731 and it measures 363731. 17249 B under agt-138-researcher-routine.test.mjs's one-way 380980 ratchet and under SES-336's 381000 ceiling.
 // DeepBench v7.0.1180 | tests/regression/ses-413d-questions-scoreboard.test.mjs | AGT-576 -- the dirty pair is expected
 // DeepBench v7.0.1179 | tests/regression/ses-413d-questions-scoreboard.test.mjs | AGT-558 -- 18 passages archived
 // DeepBench v7.0.1161 | tests/regression/ses-413d-questions-scoreboard.test.mjs | AGT-716 -- BYTES_AT_SHIP re-pinned 380024 -> 380915: step 1 gains AGT-716's one pre-claim call, an 891 B
@@ -304,7 +305,7 @@ export const RUNBOOK_CEILING = 381000;
 // the dirty pair AGT-525 leaves by design (+1050 B, measured with wc -c, 18131 B under agt-138's
 // ratchet). The kickoff declared 362856 for the same verbatim paragraph; it measures 362848, so the
 // measured value is pinned per the kickoff's own tolerance clause and the 8-byte gap is REPORTED.
-export const BYTES_AT_SHIP = 362848;   // 380985 -> 380843 (AGT-391: step 7's full-suite baseline capture -- its line, fence and 7a line -- became one related-set line, and 7a runs related-tests.js and passes --related=; agt-253's pin moved in the same commit)
+export const BYTES_AT_SHIP = 363731;   // 380985 -> 380843 (AGT-391: step 7's full-suite baseline capture -- its line, fence and 7a line -- became one related-set line, and 7a runs related-tests.js and passes --related=; agt-253's pin moved in the same commit)
 export const HEADER_STAMPS = 5;
 
 // The column, and the eight names the validator now accepts.

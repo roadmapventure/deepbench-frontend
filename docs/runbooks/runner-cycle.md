@@ -1553,14 +1553,24 @@ design (*the conclusion is passed in, never fetched*) is preserved exactly. Only
 instruction moved. Guarded by `tests/regression/SES-255-ci-conclusion-reporting.js`.
 
 ```
-SUPABASE_URL=… SUPABASE_SERVICE_KEY=… node scripts/rollback-on-red.js --apply --json \
+SUPABASE_URL=… SUPABASE_SERVICE_KEY=… node scripts/rollback-on-red.js --json \
   --cycle-id=<your cycle id> --sha=<dev head sha> --run-id=<CI run id> \
   --watermark=<latest applied migration version> \
   --jobs='[{"name":"…","conclusion":"success"}, …]' \
   --migrations='[{"version":"…","name":"…"}, …]'
 ```
 
-**A CARD-ONLY OUTCOME RECORDS ITSELF (`SES-373`, `v7.0.458`).** On `action: card-only` the engine
+**NO `--apply` ON THE HOLD PATH (`AGT-322`, `v7.0.1186`; hand-back `AGT-180`, `v7.0.624`).** The
+command above is the dry run on purpose. On `action: card-only` its JSON carries `holdSql` and its
+text ends `HOLD NOT WRITTEN -- run this through your Supabase tool: <sql>`: run that ONE statement
+with your Supabase tool under your own `--cycle-id`. `SES-019` is untouched -- the WRITER moved,
+not the command. **Permission is NOT promised:** `AGT-859` measured 2026-12-04 that the deny here
+is per-SESSION. If your write is refused, record the reason verbatim, note the step blocked, and
+STOP -- never re-spell it, never a second interpreter. **No incident card is filed**, so note
+*hold recorded, no card*; `revert-and-card` alone re-invokes the same facts WITH `--apply`, behind
+this step's gates, and only that form files the card `--settle --card-id=<uuid>` needs.
+
+**UNDER `--apply` ONLY, A CARD-ONLY OUTCOME RECORDS ITSELF (`SES-373`, `v7.0.458`).** On `action: card-only` the engine
 records a `kind = 'rollback'` `runner_decisions` row **under the cycle id you passed in** and files
 the incident card `decision = 'retired'` naming it; the JSON carries `decisionId`, so copy that into
 your notes. **You record nothing further for it, and you never hand-write `decision` on that card** —

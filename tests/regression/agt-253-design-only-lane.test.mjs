@@ -1,3 +1,4 @@
+// DeepBench v7.0.1186 | tests/regression/agt-253-design-only-lane.test.mjs | AGT-322 -- BYTES_AT_SHIP re-pinned 362848 -> 363731 (step 4a retires the ordered `--apply` and gains AGT-322's 868 B hand-back paragraph, +883 B), in the same commit as the runbook edit. Measured with wc -c; the kickoff declared 363731 and it measures 363731. 17249 B under agt-138-researcher-routine.test.mjs's one-way 380980 ratchet and under SES-336's 381000 ceiling.
 // DeepBench v7.0.1180 | tests/regression/agt-253-design-only-lane.test.mjs | AGT-576 -- the dirty pair is expected
 // DeepBench v7.0.1179 | tests/regression/agt-253-design-only-lane.test.mjs | AGT-558 -- 18 passages archived
 // DeepBench v7.0.1161 | tests/regression/agt-253-design-only-lane.test.mjs | AGT-716 -- BYTES_AT_SHIP re-pinned 380024 -> 380915 (step 1's one pre-claim call, +891 B), in the same commit as the runbook edit, per this file's own note at BYTES_AT_SHIP.
@@ -79,7 +80,7 @@ const CEILING = 381000;
 // (v7.0.793) once more. AGT-607 (v7.0.975) re-pinned it again, in the same commit as the runbook
 // edit that moved it: 380920 -> 380973, 7 B under agt-138's ratchet. The kickoff declared 380968 and
 // its STOP LINE pins the measured value instead when it is under the bar; the 5-byte gap is reported.
-const BYTES_AT_SHIP = 362848;
+const BYTES_AT_SHIP = 363731;
 // Clause (c), step 6. The two function names are what make it load-bearing: a clause that named
 // neither would leave a cycle with nothing to call.
 const CLAUSE_C = "**Design-only project (`AGT-253`): when `public.ticket_design_only('<ID>')` is true, " +
