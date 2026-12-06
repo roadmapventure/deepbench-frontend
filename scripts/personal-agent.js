@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1195 | scripts/personal-agent.js | AGT-788 -- the render ceiling binds at the ASSEMBLED prompt: RENDER_BYTE_CEILING (393216 = 1.5 x SECTION_BYTE_CEILING) and the pure fitRecords() cut the `records` block -- the only block that yields, rows stay stored -- once the whole render is over, then re-assemble and refuse if it is still over (exit 2). The per-key overBudget() refusal is untouched and no shipped pin moved; a cut prints its own `# trimmed:` line on the lane line and arrives in --json as `trimmed`.
+// Kickoff: docs/kickoffs/v7.0.1195-AGT-788-render-ceiling-binds-at-assembly.md section 5, T1.
 // DeepBench v7.0.1166 | scripts/personal-agent.js | AGT-786 -- the market_check contract has ONE home: MARKET_CHECK (five fields, three ships, three verdicts) and marketCheckContract(), which marketCheckErrors() reads through SHIPS/VERDICTS and scripts/render-market-check-contract.js renders into the strategy Intent rows (no behaviour change).
 // DeepBench v7.0.1130 | scripts/personal-agent.js | AGT-670 -- the Library text cap is one pure export, capLibraryText (no behaviour change), so a fixture can grade it.
 // DeepBench v7.0.1123 | scripts/personal-agent.js | AGT-810 -- a sixth record store (sales_records): SALES_READ_MAP over the sales-scan, sales-rate and sales-ask slugs (never the agency rows), each record read with its data; the scan and ask also read reminders_due (salesRemindersDue, computed: 10 and 3 days before an Interested solicitation's due date, each once); validateSalesAnswer() and writeSales() (one insert, never a DELETE or PATCH; stdout push = a new strong rating or a due reminder); --principal becomes a store flag; and --crawl[=<n>] on sales-scan (renderCrawl, the pure planCrawl, writeCrawl -- the store's only PATCH, one agency row at a time). No model call anywhere.
@@ -1899,6 +1901,30 @@ const EXTRA_READERS = {
   reminders_due: async db => salesRemindersDue(await readSalesStored(db), new Date().toISOString().slice(0, 10)),
 };
 
+// AGT-788: the ceiling that binds the WHOLE assembled render, and the only cut that serves it.
+// overBudget() above measures each `task_context` key alone, so a render whose keys are each inside
+// SECTION_BYTE_CEILING can still assemble far past any one of them -- which is what harry's
+// strategy-advise (522,105 B) and laura's writing-draft do today. 393216 is 1.5 x
+// SECTION_BYTE_CEILING: the smallest multiple that trims today's renders and refuses none of them.
+//
+// Pure. `records` is the only block that yields here (rows stay in the store); each key is cut to the
+// same per-key budget by rankTrim -- the question's rows first -- and then put back in STORED order,
+// which is the order every reader of the block already expects. The budget is found by bisection
+// because a per-key byte budget does not compose linearly into the object's own size.
+export const RENDER_BYTE_CEILING = 393216; // 1.5 x SECTION_BYTE_CEILING (262144)
+export function fitRecords(records, bytes, query = null) {
+  const size = v => Buffer.byteLength(JSON.stringify(v), 'utf8');
+  const from = size(records);
+  if (from <= bytes) return { records, cut: null };
+  const at = n => Object.fromEntries(Object.entries(records).map(([k, l]) => {
+    const keep = new Set(rankTrim(l, query, n)); return [k, l.filter(r => keep.has(r))]; // stored order
+  }));
+  let lo = 0, hi = from;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (size(at(mid)) <= bytes) lo = mid; else hi = mid; }
+  const out = at(lo);
+  return { records: out, cut: { from, to: size(out) } };
+}
+
 async function render(args) {
   // AGT-810: a crawl batch is plain JSON -- nothing assembled, no model named.
   if (args.crawl !== undefined) return storeFor(args.capability).crawl.render(args);
@@ -1942,18 +1968,21 @@ async function render(args) {
   const budget = overBudget(task_context);
   if (budget.over.length) fail(`render refused: section(s) ${budget.over.join(', ')} over the ${budget.ceiling}-byte ceiling -- ` + Object.entries(budget.sizes).map(([k, b]) => `${k}: ${b}`).join(', '));
 
-  let assembly;
-  try {
-    assembly = await assemblePrompt({
-      capability_slug: args.capability,
-      agent_id: args.agent,
-      tenant_id: TENANT,
-      task_context,
-      intent_slug: intentSlug,
-    });
-  } catch (e) {
-    fail(e.message);
-  }
+  // AGT-788: one closure, called again after a cut -- the second assembly must be the same call.
+  const assemble = async () => {
+    try {
+      return await assemblePrompt({
+        capability_slug: args.capability,
+        agent_id: args.agent,
+        tenant_id: TENANT,
+        task_context,
+        intent_slug: intentSlug,
+      });
+    } catch (e) {
+      fail(e.message);
+    }
+  };
+  let assembly = await assemble();
   if (!assembly.agent_card) fail(`no agents row for --agent=${args.agent}`);
 
   const lane = await resolveJudgmentModel(assembly, { supabaseUrl: db.root, headers: db.headers });
@@ -1963,11 +1992,33 @@ async function render(args) {
     assembly.llm.lane_note = lane.reason;
   }
 
-  const { system_prompt, omitted } = renderAssembly(assembly);
-  if (!system_prompt) fail(`capability "${args.capability}" assembled zero renderable sections for agent "${args.agent}"`);
-  const header = `# ${assembly.agent_card.name} — ${assembly.agent_card.role} · capability ${assembly.capability_slug} · model ${assembly.llm?.model}`;
-  const laneLine = lane.from ? `\n# lane: judgment degraded to ${lane.model} (${lane.reason})` : '';
-  const text = header + laneLine + '\n' + system_prompt + '\n';
+  // AGT-788: the render is painted, measured WHOLE, and -- only if it is over the ceiling -- painted
+  // again over a cut `records` block. The five statements below are what they always were; the lane
+  // line is the one that changes, and only when a cut actually happened.
+  const paint = () => {
+    const { system_prompt, omitted } = renderAssembly(assembly);
+    if (!system_prompt) fail(`capability "${args.capability}" assembled zero renderable sections for agent "${args.agent}"`);
+    const header = `# ${assembly.agent_card.name} — ${assembly.agent_card.role} · capability ${assembly.capability_slug} · model ${assembly.llm?.model}`;
+    const laneLine = (lane.from ? `\n# lane: judgment degraded to ${lane.model} (${lane.reason})` : '')
+      + (cut ? `\n# trimmed: records ${cut.from} -> ${cut.to} bytes (ceiling ${cut.ceiling})` : '');
+    const text = header + laneLine + '\n' + system_prompt + '\n';
+    return { system_prompt, omitted, text };
+  };
+  const query = strategyQuery(args);
+  let cut = null;
+  const len = s => Buffer.byteLength(s, 'utf8');
+  let out = paint();
+  const over = len(out.text) - RENDER_BYTE_CEILING;
+  if (over > 0) {
+    const next = fitRecords(task_context.records, len(JSON.stringify(task_context.records)) - over - 128, query);
+    task_context.records = next.records;
+    cut = { ...next.cut, ceiling: RENDER_BYTE_CEILING };
+    assembly = await assemble();
+    if (assembly.llm) { assembly.llm.model = lane.model; assembly.llm.lane_note = lane.reason; }
+    out = paint();
+    if (len(out.text) > RENDER_BYTE_CEILING) fail(`render refused: ${len(out.text)} B over the ${RENDER_BYTE_CEILING}-byte ceiling with records at ${cut.to} B`);
+  }
+  const { system_prompt, omitted, text } = out;
 
   const recordsLoaded = Object.values(records).reduce((n, list) => n + list.length, 0) + corrections.length;
   console.error(`# model: ${assembly.llm?.model}`);
@@ -1975,7 +2026,7 @@ async function render(args) {
 
   if (args.out) fs.writeFileSync(args.out, text, 'utf8');
   if (args.json) {
-    process.stdout.write(JSON.stringify({ model: assembly.llm?.model, records_loaded: recordsLoaded, prompt_bytes: Buffer.byteLength(text, 'utf8'), posting_coverage }) + '\n');
+    process.stdout.write(JSON.stringify({ model: assembly.llm?.model, records_loaded: recordsLoaded, prompt_bytes: Buffer.byteLength(text, 'utf8'), posting_coverage, trimmed: cut }) + '\n');
   } else if (!args.out) {
     process.stdout.write(text);
   }
