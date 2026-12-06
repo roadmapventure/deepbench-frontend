@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1183 | scripts/tail-push.js | AGT-576 -- the close-out leaves no dirty tree
 // DeepBench v7.0.886 | scripts/tail-push.js | AGT-525 -- the close-out tail pushes its two files
 // from a worktree off a fresh origin/dev, never the session HEAD.
 //
@@ -97,25 +98,55 @@ function git(cwd, args, { quiet = false } = {}) {
   };
 }
 
+// AGT-576: discard a path only when its working-tree blob is `proven:<path>` and exists at HEAD.
+// Never on exit 2 or 3; stderr only, so stdout stays the one line the tail quotes.
+const blob = (root, rev, f) => {
+  const r = git(root, ["rev-parse", `${rev}:${f}`], { quiet: true });
+  return r.status === 0 ? r.stdout.trim() : null;
+};
+const wtBlob = (root, f) =>
+  git(root, ["hash-object", "--", path.join(root, f)], { quiet: true }).stdout.trim() || null;
+
+export function discardProvenCopies(root, files, proven) {
+  for (const f of files) {
+    const w = wtBlob(root, f);
+    if (w === null || w !== blob(root, proven, f) || blob(root, "HEAD", f) === null) continue;
+    git(root, ["checkout", "HEAD", "--", f], { quiet: true });
+  }
+  const residue = git(root, ["status", "--porcelain", "--", ...files], { quiet: true }).stdout.trim();
+  process.stderr.write(residue ? `AGT-576 worktree not clean: ${residue.replace(/\n/g, " | ")}\n`
+    : "AGT-576 worktree clean: pushed copies discarded\n");
+}
+
 function usage(message) {
   process.stderr.write(`${message}\nusage: node scripts/tail-push.js --cycle-id=<id> [--message=<text>] [--root=<repo>] [--files=a,b] [--retries=${DEFAULT_RETRIES}]\n`);
   return EXIT_USAGE;
 }
 
 export function tailPush(argv) {
-  const { cycleId, message, root, files, retries } = parseArgs(argv);
+  const { cycleId, message, root, files: requested, retries } = parseArgs(argv);
   if (!cycleId && !message) return usage("--cycle-id=<id> or --message=<text> is required: the commit message names either the cycle that produced these writes or the run that is committing them.");
   if (!Number.isInteger(retries)) return usage("--retries must be a non-negative integer.");
-  if (files.length === 0) return usage("--files resolved to nothing.");
+  if (requested.length === 0) return usage("--files resolved to nothing.");
   if (!fs.existsSync(path.join(root, ".git"))) return usage(`--root=${root} is not a git repository.`);
 
   // Every path must exist in the SESSION ROOT'S WORKING TREE before anything is pushed anywhere.
   // A missing one means the tail's regeneration step did not run; pushing the other file alone
   // would publish a half close-out.
-  for (const f of files) {
+  for (const f of requested) {
     const src = path.join(root, f);
     if (!fs.existsSync(src)) return usage(`${f} does not exist in ${root} -- the close-out regeneration step has not run.`);
   }
+
+  // AGT-576: push only what THIS cycle regenerated -- bytes identical to session HEAD are the
+  // branch's committed copy, and `dev` has moved, so pushing them reverts dev.
+  const files = requested.filter(f => {
+    const h = blob(root, "HEAD", f);
+    if (h === null || wtBlob(root, f) !== h) return true;
+    process.stderr.write(`skip ${f}: byte-identical to HEAD\n`);
+    return false;
+  });
+  if (files.length === 0) { process.stdout.write("unchanged\n"); return EXIT_OK; }
 
   if (git(root, ["fetch", "origin", "dev"]).status !== 0) {
     return usage("could not fetch origin dev.");
@@ -140,6 +171,7 @@ export function tailPush(argv) {
     // Exit 0 from `diff --cached --quiet` means nothing staged: dev already carries these bytes.
     // The common case -- John's taps moved no board row -- and it is not a failure.
     if (git(tmp, ["diff", "--cached", "--quiet"], { quiet: true }).status === 0) {
+      discardProvenCopies(root, files, "origin/dev");
       process.stdout.write("unchanged\n");
       return EXIT_OK;
     }
@@ -166,6 +198,7 @@ export function tailPush(argv) {
       const push = git(tmp, ["push", "origin", "HEAD:dev"], { quiet: true });
       if (push.status === 0) {
         const sha = git(tmp, ["rev-parse", "--short=7", "HEAD"]).stdout.trim();
+        discardProvenCopies(root, files, git(tmp, ["rev-parse", "HEAD"]).stdout.trim());
         process.stdout.write(`pushed ${sha} onto origin/dev: ${files.join(", ")}\n`);
         return EXIT_OK;
       }
