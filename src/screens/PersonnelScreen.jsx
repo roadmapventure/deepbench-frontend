@@ -1,3 +1,4 @@
+// DeepBench v7.0.1189 | PersonnelScreen.jsx | AGR-01 -- the Add Courses label suggestion runs as the knowledge-training Capability's own Intent through /api/capabilities/execute, as the live holder of that capability, instead of a hand-written prompt posted to /api/brief as the page's agent
 // DeepBench v7.0.1080 | PersonnelScreen.jsx | AGT-362 -- the Training strip counts the agent's own records; a private agent's file shows no Compensation card
 // DeepBench v7.0.1079 | PersonnelScreen.jsx | AGT-361 -- a created agent's Agent Readiness Score reads its own rows
 // DeepBench v7.0.833 | PersonnelScreen.jsx | mobile -- Agent Roster link moves to the right of the name row in the compact persona block.
@@ -265,31 +266,40 @@ async function extractTextFromFile(file) {
   });
 }
 
-async function generateMetadata(filename, extractedText, agentId) {
+// FEATURE: AGR-01 -- THE LABEL SUGGESTION IS A CAPABILITY, NOT A PROMPT. This was a hand-written,
+// JSON-shaped prompt POSTed to /api/brief as the agent whose page this is: the screen authoring an
+// agent's content, naming the allowed categories, jurisdictions and triggers inside a sentence, and
+// crediting the work to the trainee. It now runs the knowledge-training Capability's own Intent
+// through the one generic executor (`api/capabilities/execute.js`) as whoever holds that capability,
+// and the allowed values travel as `task_context` read from the roster data this screen already has
+// (pattern:2, pattern:11, pattern:12). The answer's shape lives on the Skill row's schema, so
+// nothing here parses a fenced code block. Every failure still returns null and the form stays
+// manual, exactly as before -- the suggestion is a convenience and never gates a save.
+async function generateMetadata(filename, extractedText, options) {
   try {
-    const snippet = extractedText.slice(0, 3000);
-    const prompt = `You are a procurement knowledge management system. Analyze this document and return ONLY a JSON object with these fields:
-{"title":"short descriptive title","category":"one of: Compliance,Jurisdiction,Best Practice,Internal,Standards,Methodology,Playbook,Template,Statute,Portal Navigation,Data Schema,Export Method,Auth Pattern,State Portal,Open Records,Research Method,Data Dictionary","jurisdiction":"one of: All,Federal,Texas,California,Florida,New York,Illinois","priority":50,"triggers":["array","of","flag","ids","from","maverick,po-split,spike,single-source,vendor-hhi,long-tail"]}
+    const { data: holders } = await supabase
+      .from("agent_capability_assignments")
+      .select("agent_id")
+      .eq("capability_slug", "knowledge-training")
+      .limit(1);
+    const agent_id = holders?.[0]?.agent_id;
+    if (!agent_id) return null;
 
-Document filename: ${filename}
-Document text: ${snippet}
-
-Return ONLY the JSON. No explanation.`;
-    const res = await fetch("/api/brief", {
+    const res = await fetch("/api/capabilities/execute", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        messages: [{ role: "user", content: prompt }],
-        agent_id: agentId,
+        capability_slug: "knowledge-training",
+        intent_slug: "knowledge-training-metadata-intent",
+        agent_id,
         tenant_id: TENANT_ID,
-        skipRag: true,
-        ai_type: "extraction",
+        task_context: { filename, document_text: extractedText.slice(0, 3000), ...options },
       }),
     });
+    if (!res.ok) return null;
     const data = await res.json();
-    const raw = data.content?.[0]?.text || "";
-    const clean = raw.replace(/```json|```/g, "").trim();
-    return JSON.parse(clean);
+    const content = data?.content;
+    return content && typeof content === "object" ? content : null;
   } catch (e) {
     return null;
   }
@@ -1146,7 +1156,7 @@ function AddCourseView({ agent, existingEntry = null, addState, setAddState, add
     await new Promise(r => setTimeout(r, 400));
     setAddState("ready");
     showToast("✨ Claude is analyzing your document…", "✨");
-    const meta = await generateMetadata(file.name, result.text, agentId);
+    const meta = await generateMetadata(file.name, result.text, { allowed_categories: categories, allowed_jurisdictions: JURISDICTIONS, allowed_triggers: FLAG_TRIGGERS.map(f => f.id) });
     if (meta) {
       setAddForm(f => ({
         ...f,
