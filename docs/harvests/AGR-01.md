@@ -1,62 +1,134 @@
-# AGR-01 — design harvest (v7.0.719, cycle `a0781663-1a8e-4db9-a0e3-08f64b190ded`, 2026-09-29)
+# AGR-01 — the whole ticket in one build (v7.0.1189, cycle `26a2b70f-b78f-4887-8bc8-c9bc461215cb`, 2026-12-06, tree `6f80423`)
 
-Reasoning behind `docs/kickoffs/v7.0.719-AGR-01-knowledge-training-capability.md`. Not required reading for the build; every fact a task depends on is in the kickoff.
+**Outcome: premise alive; kickoff `docs/kickoffs/v7.0.1189-AGR-01-training-writes-credit-the-trainer.md`, 5 files / 6 tasks against caps 3 / 4 under your waive, decision `3527c264-15d9-4aea-ab2d-ec73aecf0c2c`.** This file replaces the cap-case harvest of the same cycle. Nothing was written to the repository or the database while designing; every query was a read.
 
-## Premise revalidation — ALIVE, with two stale sentences
+## 1. Premise — alive, re-measured this turn
 
-Measured live against Supabase and the clone at `97c3aaf` (v7.0.714):
+- `docs/ARCHITECTURE.md:1232` still reads "Writes to an agent's own personnel file … | The Trainer (Susan Smith, TR-08) | *new* — none exists yet | ❌ Not built".
+- `capabilities`, `skill_profiles`, `capability_skill_profiles`, `agent_capability_assignments` matched on `knowledge-training*`: 0 / 0 / 0 / 0. `susan` (active, lane `product`) holds one assignment, `pattern-vocabulary-review`.
+- `lib/knowledge-write.js:61` logs every taught-item embedding with `agentId: agent_id || null`, the agent being taught. `ai_activity_log` holds 276 `knowledge-write` rows: 36 with no call source, 172 `script`, 68 `mcp`. 36 + 172 + 68 = 276.
+- `src/screens/PersonnelScreen.jsx` posts to `/api/brief` with `agent_id: agentId` and `ai_type: "extraction"` (:278-287, called at :1149) and to `/api/load-entries` with `agent_id: agentId` (:1198). No call to `/api/capabilities/execute` in the file. `ai_activity_log` holds 20 `extraction` rows (14 `susan`, 4 no agent, 1 `marcus`, 1 `chloe`) and 2 `document-parsing` rows that credit nobody.
 
-- **No training capability exists.** `capabilities` matched on train/reinforc/embed/extract/course/knowledge/teach returns only `dan-db-assembly` (Dan's bundle read). `capabilities.slug='knowledge-training'` 0 rows; `skill_profiles.slug='knowledge-training-intent'` 0; `agent_capability_assignments.capability_slug='knowledge-training'` 0.
-- **Susan is no longer at zero rows.** `agent_capability_assignments` for `susan`: exactly one row, `pattern-vocabulary-review` (2026-07-21, AI-35). The ticket's "zero rows" sentence is stale; the §19e registry row for the Trainer ("writes to an agent's own personnel file", broker *none*, ❌) is still exact.
-- **The write is attributed to the trainee, never the executor.** `ai_activity_log` where `ai_type='reinforcement' and feature='knowledge-write'`: 36 rows — brent 27, susan 6, michelle 4, bob 3, robyn 2, priya 1 (last 2026-07-21). `knowledge_entries` holds 36 rows: one log row per write, and each carries the page's agent.
-- **The `agentId: "susan"` hardcode the ticket names is gone.** `grep -rn susan src api lib` finds no call-site literal; the only trace is `src/screens/TeachScreen.jsx:1`'s v5.1.30 header comment. `/api/extract` (`api/extract.js:117-121`) logs `SERVICE_SLUG.DOCUMENT_PARSING` with no agent at all; the metadata call `/api/brief` (`PersonnelScreen.jsx:239-247`, `ai_type: "extraction"`) passes the page's agent — `extraction` rows: susan 14 (≤2026-07-16), chloe 1 and marcus 1 (2026-07-17), null 4. So the "hardcoded" half of the ticket is dead as written, and the "attributed to the page agent" half is alive in both the write and the metadata call.
-- **The defect is one line.** `lib/knowledge-write.js:76-83` `logActivity({ tenantId, agentId: agent_id || null, aiType: 'reinforcement', feature: 'knowledge-write', … })` — `agent_id` is the trainee (correctly the `knowledge_entries.agent_id` at line 59). Every caller passes it through untouched: `api/load-entries.js:37` `embedAndUpsertEntry(req.body)`; `PersonnelScreen.jsx:798-806` and `TeachScreen.jsx:160-166` both POST `agent_id: agentId` (the route param).
+## 2. What changed since the cap case, and why
 
-Verdict: alive. The structural gap (no capability, no assignment, no data-resolved executor) is exactly as registered in §19e.
-
-## Where the harness resolves a holder today
-
-- `api/capabilities/execute.js:566-586` `resolveCapabilityHolder(capability_slug)` — unexported: `agent_capability_assignments?capability_slug=eq.<slug>&select=agent_id&limit=1`, then `agents?id=eq.<id>&select=is_active`, throws on none/inactive. Used at the two sniff-test-passing sites §19d names (`request_help` → `project-manager`; the critique-capability gate).
-- `api/_lib/mcp.js:186-230` `fetchCapabilityRows()`/`assembleCapabilityRows()` — four flat reads joined in JS; a `deterministic` row with no `traits.handler` is DROPPED from tools/list (line 230), and `runDeterministic()` (line 715) runs `DETERMINISTIC_HANDLERS[row.handler]` under `runWithCallSource('mcp', …)` — the only deterministic executor path on the platform (AGT-162, v7.0.682). `runCapability()` itself has no deterministic branch and requires `agent_id` (line 1825, pinned by `SE-02-shared-pipeline.js`).
-- `.claude/rules/capabilities-are-data.md` gates `execute.js`, `db-assembly.js`, `ai-enrichment.js`, `request-receivable.js`: no slug/agent conditionals, and *removing* determinism there is a proposal for John, never an unattended ship.
-
-## The variants weighed, and why the cheapest one is the primitive
-
-The ticket (2026-07-15) says "rewired to route through `api/capabilities/execute.js`". `execute.js` runs `assemblePrompt → enrichPrompt → sendRequest`: an Anthropic call. The training write has no model call (one OpenAI embedding + a PostgREST upsert), so forcing it through `runCapability()` would spend a model turn to do nothing (pattern:9). Since v7.0.682 the platform's home for "a capability with no model call" is `mcp.js`'s deterministic twin. Condition on the goal, not the sentence (pattern:102): the goal is *attribution falls out of the harness's own data*.
-
-| Variant | Files | Verdict |
+| Cap case | This kickoff | Reason |
 |---|---|---|
-| A. Register a `knowledge-write` handler in `DETERMINISTIC_HANDLERS`; `load-entries.js` POST resolves the row via `fetchCapabilityRows()` and dispatches; `knowledge-write.js` takes `executed_by` | seed + `mcp.js` + handler + `load-entries.js` + `knowledge-write.js` + test = 6 | The full shape (and it makes training an MCP tool). Twice the cap. `runDeterministic()` also stamps `call_source 'mcp'`, which is false for a screen save (pattern:32) — it would need a `callSource` parameter too. |
-| B. `load-entries.js` resolves the holder (copy of the two reads) and passes `executed_by`; `knowledge-write.js` logs it | seed + 2 code files + test = 4 | One over the cap; and the attribution is only as good as the one caller that remembers to resolve. |
-| C. Export `resolveCapabilityHolder` from `execute.js`; `lib/knowledge-write.js` imports it | seed + `execute.js` + `knowledge-write.js` + test = 4 | Touches the gated harness file for one `export` keyword, and inverts layering (`lib/` importing `api/` — zero precedent in `lib/*.js`, measured). |
-| **D. (chosen)** `lib/knowledge-write.js` resolves the active holder of `knowledge-training` itself (the same two reads) and logs the write to that agent; seed rows as an `agent-row` decision; one regression test | **seed + `knowledge-write.js` + test = 3** | Fits the cap. Attribution is structural for *every* caller of the personnel-file write (§19e: "no other file gets a second code path") — `load-entries.js`, both screens, and any future caller are unchanged and correct. The trainee stays `knowledge_entries.agent_id` (pattern:43: the real value is in the data). |
+| 6 seed rows: a handler-less deterministic write Intent as the capability's default, plus the metadata Intent | 4 rows: capability, metadata Intent, link, assignment | Found this turn: `lib/project-manager.js` `fetchRoster()` (:55-57) offers every Intent of every active product-lane agent's capabilities to the help broker. Susan is product-lane. A handler-less write Intent would be a delegation target that runs a model turn and writes nothing (the AA-108 shape). With no default Intent and no handler, `api/_lib/mcp.js:292` still drops the capability from every tool list, so nothing is lost. |
+| The new test carried a live arm on the seed rows | The test is offline; the live reads are QA 2, run once | pattern:162: a regression test grades the change, not the live roster. A later, legitimate second Skill would have reddened it. It also removes the order problem (the Builder's suite running before the orchestrator's apply). |
+| `agt-143-assignments-readers` named as a guard | Not named | With no handler-less Skill seeded, the September failure class cannot occur. That test's arm (e) reports a stranded Skill as NOT RUN since v7.0.1125 anyway. |
 
-Cost of D, named rather than hidden: a third copy of the two-read holder lookup (`execute.js`, `mcp.js`, now `lib/knowledge-write.js`) — a pattern:14 seam. The normalization is `resolveCapabilityHolder()` moved to a `lib/` home and imported by all three; it touches the gated `execute.js`, so it is its own recorded item, not this slice. D also fails closed: with no active holder the write refuses before the embedding is paid for (§19o direction; `execute.js` and `mcp.js` refuse the same way). Pattern:105 (telemetry never blocks the product path) was weighed and set aside deliberately — this is not telemetry, it is the ownership rule §19e registers for this resource, and a personnel-file write with no Trainer is the misconfiguration the rule exists to surface.
+Everything else is the cap case's design: one seam in `embedEntryText()`, best-effort, the metadata call through `execute.js`, `/api/extract` untouched.
 
-## Why no `traits.handler`, no `call_facts`, and an `intent`-type Skill
+## 3. Calls made (mine, reversible)
 
-- **No `traits.handler`.** With a handler NAME in data but none registered in `DETERMINISTIC_HANDLERS`, `assembleCapabilityRows()` would advertise `knowledge-training` over MCP and every `tools/call` would fail with "No deterministic handler named … is registered" — the exact "migration before code" state `mcp.js` guards. Without the key the row is dropped from tools/list and nothing is advertised. Registering a handler (making training a real MCP door: an outside platform teaching an agent) is a genuine follow-on, not this ticket's text.
-- **No trainee in `call_facts`.** `.claude/rules/ai-pattern-signature.md`: never put an agent id into the §19k signature. `agent-bundle.js` writes `call_facts.target_agent_id`, but on an `ai_type 'deterministic'` row; the reinforcement row is the embedding gold pattern's input (`LOG-73`), and a per-trainee key would fan its signature out per agent. The trainee is already the `knowledge_entries.agent_id` fact.
-- **Skill type `intent`** (pattern:136): it names what the capability does and its input contract (`traits.input_schema`, the same key `agent-bundle-intent` uses), and that is the Skill a roster read surfaces; `execution_type 'deterministic'`, `llm_model NULL`, mirroring `agent-bundle-intent`. No identity/behavior/knowledge rows: nothing renders a prompt for a deterministic capability, so those would be dead content.
+- **D1 One seam.** `embedEntryText()` is the one place a taught-item text is embedded and logged; it is called from the save (:155), each piece (:119) and the edit (:282). The lookup goes there, so the Training tab, the typed note, the edit, the pieces and the MCP Teach tool are all covered. The stored item keeps the taught agent (`knowledge-write.js:167`).
+- **D2 Best-effort, not fail-closed.** No active holder, a refused read or a thrown read: the row is logged with no agent and the write proceeds (pattern:105, pattern:34). Re-measured on a scratch copy this turn: the fail-closed form (throw when no holder, as the v7.0.719 kickoff ordered) reddens 4 arms of `agt-343-typed-note-and-edit`, 1 of `agt-345-taught-embeddings`, 4 of `agt-354-taught-pieces`, 2 of `agt-390-teach-tool` — 11 arms in four tests. The best-effort form leaves all four and `training-how-it-works` at exit 0.
+- **D3 The write does not go through `execute.js`.** That file never reads `execution_type` (0 matches) and always makes a model call; it is also gated (`.claude/rules/capabilities-are-data.md`). Routing an embedding through it would buy a model turn for nothing (pattern:9). The ticket's sentence "rewired to route through `api/capabilities/execute.js` instead of calling extraction/embedding directly" is met in goal for the write (attribution falls out of capability data) and in letter only for the metadata call. You will want that on the record when the ticket settles (pattern:95).
+- **D4 The metadata call runs as the holder's Intent**, type `intent` because it names one piece of work and its output contract (pattern:136), on `claude-haiku-4-5-20251001` (27 live intents use it; a `model_assignments` model). The prompt typed into the screen leaves the screen (pattern:12). The form's own option lists (`categories`, `JURISDICTIONS`, `FLAG_TRIGGERS`) travel in `task_context`, so the Skill holds no copy of them and the suggestion can only name an option the form offers. Today the prompt offers all 17 categories to every agent while the form offers 9 to every agent but one.
+- **D5 The capability is `deterministic` with no default Intent**, so it is no MCP tool. An `ai` capability would publish a new tool at every address that lists Susan. Precedent for a deterministic capability carrying an `ai` Skill: `brittany-teach`.
+- **D6 The screen reads the holder itself** (`agent_capability_assignments`, which the file already reads at :118; `anon` holds SELECT on it, RLS off) because `/api/capabilities/execute` requires `agent_id` from its caller and that file is not to be edited. No name in code: the slug is the only literal.
+- **D7 The screen diff deletes lines.** `.claude/rules/autonomous-surface-changes.md` calls a deleting diff in `src/screens/` "flagged or gated, never shipped bare". My call: this is §19v's second limb, "only makes an approved surface do what it was already supposed to do": the same five fields are prefilled, the same two toasts fire. The kickoff flags it in the risk block and has the Builder report the numstat (my prototype: 22 added, 18 deleted). Ships v7.0.1079 and v7.0.1080 deleted 12 and 2 lines from the same file.
+- **D8 The reconciliation is inside the build.** `ARCHITECTURE.md:1150` says taught items are written "through a Trainer agent only"; the Teach tool (§19u, AGT-390) writes through the taught agent's own `<id>-teach` capability. After T2 the embedding row of a Teach-tool write names the holder of `knowledge-training`, and the tool's own `agent-teach` row (196 so far) keeps naming the taught agent. T5 writes that into :1150 and turns the §19e row to built, for taught items only: the row's own parenthesis (training stats, scores, counts) still has no broker, and the status cell says "taught items only" rather than claim the rest.
+- **D9 The seed is one `agent-row` decision.** `governance_rules.AGENT-ROW-AGREED-TICKET` needs an unreversed decision naming the ticket and the change; your ruling `3527c264` names AGR-01 built whole, and the ticket text names the three rows. All four tables are in `reversible_tables()`. No trigger sits on any of the four (read from `pg_trigger`). The September seed's reversal reported "0 restored, 3 restored-unverified, 1 refused", and all four tables read 0 today.
 
-## The rows as an `agent-row` decision
+## 4. What I proved, and what I did not
 
-`governance_rules.AGENT-ROW-AGREED-TICKET` (live, reviewer-enforced): creating an agent's `capabilities`/`skill_profiles`/`capability_skill_profiles`/`agent_capability_assignments` rows is build work under the ticket that names it when "an unreversed `runner_decisions` row names both the ticket and the change" — the `record_decision(...,'agent-row','AGR-01',…)` call in the same transaction IS that row (CHI-83's shape, `docs/design/chi-83-vocabulary-guardrail.sql`). All four tables are in `reversible_tables()` and keyed by `id uuid`, so `reverse_decision()` on the handle deletes exactly the four inserts. `ladder_work_class('P8 - Determinism Removal')` → `determinism_removal`. Cycle `a0781663…` exists (before-images must hang on the applying cycle — `runner_before_images` refuses `cycle_id` and `session_name` together).
+Proved on a scratch copy of tree `6f80423` (the clone untouched; `git status` clean after):
+- The whole change built as the kickoff words it: `npm run build` green; T6's own command selects 31 tests and they pass 31 of 31, uncredentialed.
+- The full suite, uncredentialed, on the unchanged copy and on the changed copy: 569 of 574 and 570 of 575, the same five failing tests both times (`SES-248-freshdev-blindness`, `agt-133-run-tail-review`, `agt-136-design-ruling`, `agt-245-regrade-cohort`, `agt-725-laura-fixed-reads`). Those ran in a scratch repository with no `origin`, so read them as that environment's, not the clone's.
+- The new test discriminates. My prototype of it (one seam arm, four controls, one static arm; the kickoff orders three controls): with the write reverted, 6 arms red; with the screen alone reverted, 1 arm red; changed tree, exit 0.
+- The baseline, uncredentialed, with `scripts/baseline-red-set.js`: 0 red of the 29 tests `scripts/related-tests.js` selects for the three existing files, and 0 of 2 for `agt-345-taught-embeddings` and `agt-143-assignments-readers`.
+- `node scripts/migration-statements.js` on my draft of the seed: `"asked": 0`, exit 0.
+- `node scripts/verifier.js --check-kickoff`: 8,160 bytes, 5 of 5 anchors resolve, risk 6 of 6, no pins needed, no coupled file.
 
-## Baseline and tests
+Not proved:
+- **The metadata Intent has never run.** That `runCapability()` returns the five fields rests on reading `db-assembly.js` (:895-900 the fired-Intent filter, :396-420 the schema becoming a JSON contract), `request-receivable.js` (:1170 handler `store`) and `execute.js` (:2415-2440 the body it accepts), not on a call. QA 3 is that call. If it fails, the form already shows "Could not auto-generate metadata — fill in manually", so the failure is visible and not harmful, but the ticket is then not done.
+- **The seed SQL has never executed.** I checked its columns against `information_schema.columns`, the `record_decision` signature against `pg_proc`, the `runner_before_images` columns and its one trigger, and the JSON literals with a parser. Its own gate and the single `do` block make a wrong apply land nothing.
+- **Credentialed arms of the 30 baseline tests.** I ran them without credentials so that nothing could write to the shared database. Step 7 measures them.
 
-`node scripts/baseline-red-set.js --tests=tests/regression/SE-01-service-boundaries.js,tests/regression/SE-02-shared-pipeline.js,tests/regression/LOG-73-embedding-unclassified-recorded.js,tests/regression/LOG-91-single-write.js` → all green, `Red set: 0 of 4`. None of the four pins `lib/knowledge-write.js`'s log shape (`LOG-91` and `scripts/check-ai-logging-coverage.js` name `/api/load-entries` only as a route string; `SE-01` is the rag-query/playwright boundary). `agt-143-assignments-readers.test.mjs` pins `scripts/agent-prompt.js`'s model resolution, not the set of assignment readers.
+## 5. For the orchestrator
 
-The new test's seam proof (SES-45 "seam proof", labelled) intercepts `globalThis.fetch`: `logActivity()` constructs its POST synchronously before any await (`lib/activity-log.js:239` "no await before the write"), so the stub sees the audit body before `embedAndUpsertEntry()` returns; `embedText()` reads `data[0].embedding` and `usage` (`lib/vector-search.js:14-27`). Fixture ids (`holder-fixture`, `trainee-fixture`) are deliberately not real agent ids.
+- **Baseline.** T6 adds `agt-345-taught-embeddings.test.mjs` by `--include` (it exercises the edit path through `api/load-entries.js` and is not selected by path). Pass the same `--include=agt-345-taught-embeddings.test.mjs` to `scripts/pre-build-baseline.js`, or 7a's graded set will hold a name the baseline never measured.
+- **Apply.** The Builder writes `docs/design/agr-01-knowledge-training-seed.sql` and does not apply it. It is one statement, inserts only; there is no database object, so `capture_migration_down()` has nothing to capture (it raises on an empty list) and the undo is `reverse_decision()` on the handle. QA 2 and QA 3 need the rows.
+- **Susan's page and the roster.** After the apply, her Personnel page lists one more capability and the help broker's roster offers `knowledge-training` with its one Intent. A stray delegation to it returns label suggestions, which is honest.
+- **Per-piece lookups.** A long document embeds in pieces, 16 at a time; each piece makes the two holder reads. A 100,000-character document is about 28 pieces, 56 extra reads. I left it, because resolving once per save means threading a value through three callers; say so if you see it in latency.
 
-## The live end-to-end check
+## 6. Found, not built (yours to route)
 
-`runner_secrets` holds no `OPENAI_API_KEY` (names: ANTHROPIC_API_KEY, MCP_API_KEY, SCRATCH_SUPABASE_SERVICE_KEY, SUPABASE_SERVICE_KEY, SUPABASE_URL, VERCEL_AUTOMATION_BYPASS_SECRET, VERCEL_TOKEN, YAHOO_IMAP_*), so the write cannot be exercised end-to-end from the runner's own process — QA 3 therefore POSTs to the deployed dev preview (`docs/STANDARDS.md` §6 dev URL, `x-vercel-protection-bypass` as `scripts/verifier.js:2500` sends it), under `tenant_id 'agr-01-qa'` so the row never renders on the Bench (`load-entries.js` GET filters `tenant_id=eq.global`), titled with the cycle id so parallel cycles cannot collide (SES-382), and deleted afterwards through the route's own DELETE. Today the identical POST logs the trainee; after the ship it logs the assignment's agent — that pair is the discriminator.
+- `api/brief.js`'s `extraction` branch and the `document-metadata-generation` slug (`shared/ai-patterns.js`, `src/hooks/useAIActivity.js`) lose their only caller.
+- `src/screens/PersonnelScreen.jsx:1125` still reads `agentId === "brent"` to choose the category list: a hardcoded agent id in code, outside this ticket's three sentences but inside John's 2026-07-15 rule.
+- `lib/pattern-vocabulary.js` still writes `reviewed_by: 'susan'` / `promoted_by: 'susan'` by hand.
+- The §19e row's parenthesis (training stats, skill and situational scores, counts): `agents.skill_score` is written straight from the Personnel screen (AGT-415), by no broker.
+- **AGT-290** (open): its "the gate goes red the day AGR-01's seed lands" is stale since v7.0.1125, and this design seeds no handler-less Skill at all.
+- **AGR-01's own text**: "line 1219" is :1232; "16 `*-teach` / `*-knowledge` rows across 6 agents" is 22 across 11; "each carrying `agent_id`" is wrong for `/api/extract`, whose body is `{ fileData, fileType, fileName }`. `kickoff_link` still points at the v7.0.719 kickoff.
+- The 276 old `knowledge-write` rows and the 20 old `extraction` rows are left as they are: a log records who was credited at the time.
 
-## What this slice does not do (AGR-01 stays `partial`)
+## 7. The seed as I drafted it (reference; the kickoff's section 4 governs)
 
-- The `/api/brief` metadata call (`ai_type "extraction"`) still attributes to the page's agent. It is an Anthropic (Haiku) call, so its home is a second, `ai`-type intent on `knowledge-training` reached through `execute.js` with the holder resolved from data — the ticket's own remaining sentence, its next cycle. Not refiled under a new number (pattern:95).
-- `knowledge-training` is not an MCP tool (no handler registered).
-- The three-copy holder lookup is not unified (touches the gated `execute.js`).
+```sql
+do $agr01$
+declare
+  c_cycle constant uuid := '26a2b70f-b78f-4887-8bc8-c9bc461215cb';
+  d  uuid;
+  v  uuid;
+  n  integer;
+begin
+  d := public.record_decision(
+    c_cycle, NULL, 'agent-row', 'AGR-01',
+    'AGR-01: knowledge-training capability, its metadata Intent, their link, and its holder',
+    $why$ARCHITECTURE.md 19e gives writes to an agent's personnel file to the Trainer, and no capability represented training: all 276 knowledge-write log rows credit the taught agent. Four rows the platform already reads make the holder data (pattern:2, pattern:8, pattern:17): a deterministic capability (no default Intent and no handler, so it is no MCP tool), one ai Skill of type intent that suggests a document's labels -- the prompt the screen used to type (pattern:12); intent because it names one piece of work and its output contract (pattern:136) -- their link, and one assignment. Built whole under cap ruling 3527c264-15d9-4aea-ab2d-ec73aecf0c2c.$why$,
+    public.ladder_work_class('P8 - Determinism Removal'));
 
-Patterns applied: 2, 8, 13, 17, 32, 43, 65, 66, 95, 102, 120, 136, 162, 164.
+  insert into public.capabilities (slug, name, description, execution_type, tenant_id, display_phrase, default_intent_slug)
+  values ('knowledge-training', 'Knowledge Training',
+    'The Trainer''s work. Every taught item written to an agent''s personnel file is credited to whoever holds this capability, and its Intent suggests the labels for a new training document.',
+    'deterministic', 'global', 'a training write', NULL)
+  returning id into v;
+  insert into public.runner_before_images (cycle_id, session_name, table_name, pk_value, row_data, decision_id)
+  values (c_cycle, NULL, 'capabilities', v::text, NULL, d);
+
+  insert into public.skill_profiles (slug, name, skill_type_slug, objective, traits, technical_services, execution_type, llm_model, max_tokens)
+  values ('knowledge-training-metadata-intent', 'Suggest Document Labels', 'intent',
+    'Suggest one training document''s labels: title, category (one of allowed_categories), jurisdiction (one of allowed_jurisdictions), priority (0-100, 50 if unsure) and triggers (those of allowed_triggers the document is about), using only filename and document_text.',
+    '{"schema":{"type":"object","required":["title","category","jurisdiction","priority","triggers"],"properties":{"title":{"type":"string"},"category":{"type":"string"},"jurisdiction":{"type":"string"},"priority":{"type":"integer"},"triggers":{"type":"array","items":{"type":"string"}}}}}'::jsonb,
+    '["structured-output"]'::jsonb, 'ai', 'claude-haiku-4-5-20251001', 400)
+  returning id into v;
+  insert into public.runner_before_images (cycle_id, session_name, table_name, pk_value, row_data, decision_id)
+  values (c_cycle, NULL, 'skill_profiles', v::text, NULL, d);
+
+  insert into public.capability_skill_profiles (capability_slug, skill_profile_slug, level, is_required, display_order)
+  values ('knowledge-training', 'knowledge-training-metadata-intent', 2, true, 1)
+  returning id into v;
+  insert into public.runner_before_images (cycle_id, session_name, table_name, pk_value, row_data, decision_id)
+  values (c_cycle, NULL, 'capability_skill_profiles', v::text, NULL, d);
+
+  insert into public.agent_capability_assignments (tenant_id, agent_id, capability_slug)
+  values ('global', 'susan', 'knowledge-training')
+  returning id into v;
+  insert into public.runner_before_images (cycle_id, session_name, table_name, pk_value, row_data, decision_id)
+  values (c_cycle, NULL, 'agent_capability_assignments', v::text, NULL, d);
+
+  -- The gate: both directions, never the success flag.
+  select count(*) into n from public.capabilities where slug = 'knowledge-training' and execution_type = 'deterministic' and default_intent_slug is null;
+  if n <> 1 then raise exception 'AGR-01: knowledge-training capability rows: % (expected 1)', n; end if;
+  select count(*) into n from public.skill_profiles where slug like 'knowledge-training%';
+  if n <> 1 then raise exception 'AGR-01: knowledge-training Skills: % (expected 1)', n; end if;
+  select count(*) into n from public.skill_profiles where slug = 'knowledge-training-metadata-intent'
+     and skill_type_slug = 'intent' and execution_type = 'ai' and llm_model = 'claude-haiku-4-5-20251001' and not (traits ? 'handler');
+  if n <> 1 then raise exception 'AGR-01: the metadata Intent is not the row designed'; end if;
+  select count(*) into n from public.capability_skill_profiles where capability_slug = 'knowledge-training';
+  if n <> 1 then raise exception 'AGR-01: links: % (expected 1)', n; end if;
+  select count(*) into n from public.agent_capability_assignments a join public.agents g on g.id = a.agent_id
+   where a.capability_slug = 'knowledge-training' and g.is_active;
+  if n <> 1 then raise exception 'AGR-01: active holders: % (expected 1)', n; end if;
+  select count(*) into n from public.runner_before_images where decision_id = d and row_data is null;
+  if n <> 4 then raise exception 'AGR-01: before-images on the handle: % (expected 4)', n; end if;
+end
+$agr01$;
+```
+
+## 8. Sources opened
+
+The ticket row and its 29 decisions (the 2026-09-29 `agent-row` decision `7535a7bd` and its reversal `5a5dd3b1`; `21e50737`; `e73616cc`; your ruling `3527c264`); `/tmp/agr-01-cap-ruling.json`; the cap-case answer; `docs/kickoffs/v7.0.719-AGR-01-knowledge-training-capability.md`, `v7.0.1181-AGT-622`, `v7.0.1173-AGT-380`, `v7.0.1136-AGT-497`, `v7.0.448-SES-368`; `lib/knowledge-write.js`; `lib/activity-log.js`; `lib/project-manager.js` (:37-130); `api/load-entries.js`; `api/brief.js`; `api/capabilities/execute.js` (:559-590, :1793-1935, :2330-2474); `api/prompt/db-assembly.js` (:350-425, :800-915, :990-1048); `api/prompt/ai-enrichment.js` (:447-510); `api/prompt/request-receivable.js` (:132, :1150-1215); `api/_lib/mcp.js` (:240-300); `src/screens/PersonnelScreen.jsx` (:34-55, :105-135, :236-300, :1105-1215); `src/screens/MarketIntelligenceScreen.jsx` (`callCapability`); `src/data/agents.js` (:434-455); `src/config.js`; `docs/ARCHITECTURE.md` (:1-6, :1150, :1205-1250, §19v :2670-2700); `.claude/rules/agent-roster-inert.md`, `autonomous-surface-changes.md`, `capabilities-are-data.md`, `capability-logging.md`; `docs/design/chi-83-vocabulary-guardrail.sql`, `agt-808-bill-seed.sql`, `agt-862-replacement-pair.sql`, `agt-618-skill-rules.sql`; `tests/regression/agt-143-assignments-readers.test.mjs`, `agt-345-taught-embeddings.test.mjs`, `_lib/self-run.js`; `scripts/verifier.js` (the kickoff clauses), `related-tests.js`, `pre-build-baseline.js`, `baseline-red-set.js`, `migration-statements.js`, `check-deploy-serving.js`; live reads of `capabilities`, `skill_profiles`, `capability_skill_profiles`, `agent_capability_assignments`, `agents`, `agent_configs`, `skill_levels`, `skill_types`, `model_assignments`, `runner_model_lanes`, `runner_decisions`, `governance_rules`, `ai_activity_log`, `knowledge_entries`, `information_schema`, `pg_trigger`, `pg_constraint`, `pg_proc`, `reversible_tables()`, `ladder_work_class()`.
+
+Patterns applied: 2, 8, 9, 12, 17, 32, 34, 94, 95, 102, 105, 135, 136, 162, 164, 168, 172.
