@@ -1,4 +1,8 @@
 #!/usr/bin/env node
+// DeepBench v7.0.1190 | scripts/agent-log.js | AGT-329 -- when the caller gave no token flags, the
+// four counts are READ from this session's own sub-agent transcript instead of stored NULL, and the
+// transcript they came from is named in span_id. Exactly one unclaimed run of the capability or
+// nothing: the stdout line and every exit code are unchanged, and the new line is stderr only.
 // DeepBench v7.0.1157 | scripts/agent-log.js | AGT-461 -- after the turn-timings sweep, records this SESSION's cost into public.session_costs (scripts/session-cost.js). Best-effort and stderr only: the printed line and every exit code are unchanged.
 // DeepBench v7.0.1038 | scripts/agent-log.js | AGT-317 -- after its own row and its citations land, sweeps this session's model-turn timings into public.routine_turn_timings (scripts/lib/turn-timings.mjs sweep()). Best-effort and stderr only: the printed line and every exit code are unchanged.
 // DeepBench v7.0.881 | scripts/agent-log.js | AGT-502 -- --cache-creation-tokens / --cache-read-tokens: the two flags whose absence from parseArgs() made every caller sum three differently-priced input quantities into --input-tokens. All-or-nothing as a pair with each other, independent of input/output, absent = NULL not 0 (SES-423).
@@ -144,6 +148,7 @@
 //
 // EXIT CODES: 0 the row is in the table and its id is printed; 2 anything else.
 
+import fs from 'fs';
 import path from 'path';
 import { randomUUID } from 'crypto';
 import { fileURLToPath } from 'url';
@@ -155,6 +160,9 @@ import { logActivity } from '../lib/activity-log.js';
 import { parsePatternsApplied, writeCitations, coercePatternNumbers } from '../lib/pattern-citations.js';
 import { runWithCallSource } from '../lib/request-context.js';
 import { sweep } from './lib/turn-timings.mjs';
+// FEATURE: AGT-329 -- the same transcript finder the timings sweep already runs on, so the usage
+// reading and routine_turn_timings name the one file by the one key (span_id = `<session>/<transcript>`).
+import { findTranscripts } from './lib/turn-timings.mjs';
 import { recordSessionCost } from './session-cost.js';
 import { SERVICE_CATALOG } from '../shared/ai-patterns.js';
 
@@ -303,6 +311,101 @@ export function parseArgs(argv, catalogSlugs = SERVICE_CATALOG.map(s => s.slug))
   return out;
 }
 
+/**
+ * FEATURE: AGT-329 -- A SESSION RUN'S TOKENS, READ RATHER THAN GUESSED.
+ *
+ * 368 of 391 session rows in the 7 days to 2026-12-06 carry no token count, because the only
+ * caller that could report one -- the session itself -- cannot see its own sub-agent's usage at
+ * the moment it shells out. The harness transcript CAN: every assistant record carries the four
+ * `usage` quantities AGT-502 added flags for. So when no token flag was passed, the counts come
+ * from the transcript of the sub-agent run that this row is about, and NOT from a guess: an
+ * unreadable or ambiguous reading still stores NULL, the SES-423 / AGT-502 rule untouched.
+ *
+ * THE CLAIM IS `span_id`, NOT A NEW COLUMN OR A FLAG. span_id is already indexed, already means
+ * "the execution this row credits" (§19p), and no session row uses it -- so the transcript a row
+ * was measured from is also the record that the transcript has been consumed. The next run of this
+ * script reads back `span_id=like.<session>/*` and measures only a transcript no row names yet.
+ * That is what makes EXACTLY ONE unclaimed run the condition: two would have to be told apart by
+ * something the transcript does not carry, and attributing the wrong one is worse than NULL
+ * (§19p: a wrong-agent span is worse than a missing one).
+ *
+ * Pure and exported so tests/regression/agt-329-session-run-usage.test.mjs drives the real reader
+ * rather than a copy of its rules (docs/STANDARDS.md Section 4).
+ */
+export const RUN_HEADER = /\u00b7 capability ([a-z0-9-]+) \u00b7 /;
+
+/**
+ * One transcript's text in, one reading out. `capability` is whose run it was, from the role
+ * prompt's own header line; `calls` is how many model calls it holds. LAST WINS PER id because a
+ * streamed assistant record is re-emitted with its final usage, and summing the repeats would
+ * double-count the turn (the same rule measureTranscript() applies with its `ids` set).
+ */
+export function runReading(text) {
+  const src = String(text ?? '');
+  const header = RUN_HEADER.exec(src);
+  const byId = new Map();
+  for (const line of src.split('\n')) {
+    if (!line) continue;
+    let rec = null;
+    try { rec = JSON.parse(line); } catch { continue; }
+    if (!rec || rec.type !== 'assistant') continue;
+    const message = rec.message;
+    if (!message || typeof message.id !== 'string' || !message.usage) continue;
+    const u = message.usage;
+    const counts = [u.input_tokens, u.output_tokens, u.cache_creation_input_tokens, u.cache_read_input_tokens];
+    // All four or none. A record missing one quantity, or carrying a negative or non-integer, is
+    // not a measurement of that call -- skipping it is the same choice cachePairFrom() makes.
+    if (!counts.every(v => Number.isSafeInteger(v) && v >= 0)) continue;
+    byId.set(message.id, counts);
+  }
+  const sum = i => [...byId.values()].reduce((a, c) => a + c[i], 0);
+  return {
+    capability: header ? header[1] : null,
+    calls: byId.size,
+    inputTokens: sum(0),
+    outputTokens: sum(1),
+    cacheCreationInputTokens: sum(2),
+    cacheReadInputTokens: sum(3),
+  };
+}
+
+/**
+ * This session's unclaimed run of `capability`, or why there is none. NEVER THROWS and never
+ * decides an exit code: a usage reading is telemetry, and telemetry never blocks the mandatory row
+ * it decorates (pattern:105). Returns { measured: false, reason } or { measured: true, ...reading,
+ * spanId }.
+ */
+export async function sessionRunUsage({ capability, env = process.env, doFetch = fetch } = {}) {
+  try {
+    const sid = String(env.CLAUDE_CODE_SESSION_ID ?? '').trim();
+    if (!sid) return { measured: false, reason: 'no session id' };
+
+    const runs = [];
+    for (const f of findTranscripts(sid, env)) {
+      if (f.kind !== 'subagent') continue;
+      const reading = runReading(fs.readFileSync(f.file, 'utf8'));
+      if (reading.capability === capability && reading.calls > 0) {
+        runs.push({ ...reading, spanId: `${sid}/${f.transcript}` });
+      }
+    }
+    if (!runs.length) return { measured: false, reason: 'no sub-agent transcript ran this capability' };
+
+    // The claim read: which of this session's transcripts a row already names.
+    const url = `${env.SUPABASE_URL}/rest/v1/ai_activity_log?span_id=like.${sid}/*&select=span_id`;
+    const key = env.SUPABASE_SERVICE_KEY;
+    const res = await doFetch(url, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+    if (!res.ok) return { measured: false, reason: `claim read HTTP ${res.status}` };
+    const claimed = new Set((await res.json()).map(r => r.span_id));
+
+    const open = runs.filter(r => !claimed.has(r.spanId));
+    if (open.length === 1) return { measured: true, ...open[0] };
+    if (open.length === 0) return { measured: false, reason: 'every run of this capability is already logged' };
+    return { measured: false, reason: `${open.length} unlogged runs of this capability` };
+  } catch (e) {
+    return { measured: false, reason: e.message };
+  }
+}
+
 async function readBackRowId(traceId) {
   const url = `${process.env.SUPABASE_URL}/rest/v1/ai_activity_log`
     + `?trace_id=eq.${encodeURIComponent(traceId)}&select=id,call_source,visitor_id&order=id.desc&limit=1`;
@@ -322,6 +425,13 @@ async function main() {
 
   const traceId = args.trace || randomUUID();
 
+  // FEATURE: AGT-329 -- a caller that reported ANY token quantity is believed and never second-
+  // guessed; only a caller that reported none gets its run read from the transcript. stderr only.
+  const ran = [args.inputTokensRaw, args.outputTokensRaw, args.cacheCreationTokensRaw, args.cacheReadTokensRaw].some(v => v !== undefined)
+    ? null : await sessionRunUsage({ capability: args.capability });
+  if (ran) process.stderr.write(`usage: ${ran.measured ? `measured from ${ran.spanId}` : `unmeasured -- ${ran.reason}`}\n`);
+  const usage = ran?.measured ? ran : args;
+
   // The write. runWithCallSource() establishes the same AsyncLocalStorage context a real request
   // would -- this is the in-process seam lib/request-context.js already documents for callers that
   // never make an HTTP request, not a new mechanism invented for scripts.
@@ -331,13 +441,16 @@ async function main() {
     aiType: args.aiType,
     feature: args.feature,
     model: args.model,
-    inputTokens: args.inputTokens,
-    outputTokens: args.outputTokens,
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
     // FEATURE: AGT-502 -- lib/activity-log.js has taken these two since HAR-02a and prices from all
     // four columns (LOG-149); passing them is what stops input_tokens holding three prices at once.
-    cacheCreationInputTokens: args.cacheCreationInputTokens,
-    cacheReadInputTokens: args.cacheReadInputTokens,
+    cacheCreationInputTokens: usage.cacheCreationInputTokens,
+    cacheReadInputTokens: usage.cacheReadInputTokens,
     latencyMs: args.latencyMs ?? null,
+    // FEATURE: AGT-329 -- the transcript the four counts came from, and the claim that stops a
+    // later run measuring it twice. Null whenever the counts did not come from one.
+    spanId: ran?.measured ? ran.spanId : null,
     // FEATURE: SES-383 -- see the header note. NULL = "not billable", and it must be passed
     // explicitly: the default is `undefined`, which prices the row from its tokens.
     costUsd: null,
