@@ -1,3 +1,22 @@
+// DeepBench v7.0.1193 | tests/regression/agt-169-findings-ruler.test.mjs | AGT-169 slice 2 --
+// ARM (G): THE UNRULED CARRY GETS NAMED. Slice 1's bands re-raise a check that GREW. They say
+// nothing about a check that never grew and was never ruled either -- and that is the live case:
+// 128 `owner:` rows in `audit_findings`, eleven weekly batches W39 -> W49, every one `ticketed`
+// into AGT-169, not one `not-a-defect`. Every week the weekly review discharged the carry as
+// already-ticketed, because nothing on its own surface said the carry was a carry.
+//
+// (G) is `unruledCarry()` and the two strings it feeds, over hand-built rows. THE DISCRIMINATION IS
+//     THE FINGERPRINT PAIR, not the strings: `since` (which never moves) goes in `governing_fact`
+//     and the week COUNT (which moves every week) goes in `proposed_resolution`, which
+//     fingerprint() does not read. So weeks 11 and weeks 12 must fingerprint EQUAL -- one new row
+//     per slug ever, not one a week -- while the key omitted must fingerprint DIFFERENT, or the
+//     suffix is not reaching the ledger at all. An implementation that put the count in the fact
+//     passes every string assertion below and fails that pair.
+//     The negative controls are the other half: null / [] rulings, a slug under UNRULED_WEEKS, and a
+//     slug with ONE `not-a-defect` row all answer null, and a null answer must leave arm C's shipped
+//     bytes untouched -- a failed read may never mint a fingerprint, and a check that WAS ruled is
+//     never accused of being unruled.
+//
 // DeepBench v7.0.664 | tests/regression/agt-169-findings-ruler.test.mjs | AGT-169
 //
 // THE FINDINGS LEDGER GETS A RULER. `ticket_owner_findings` held 259 uncleared rows over 10 slugs,
@@ -44,8 +63,11 @@ import { selfRun } from "./_lib/self-run.js";
 import {
   CHECKS, RETIRED_CHECKS, FENCE_BANDS, retiredChecks, bandFor,
   classifyBoard, planWrites, censusLine, renderCensus, censusFindingFor, openJudgmentBySlug,
-  readRulings,
+  readRulings, UNRULED_WEEKS, unruledCarry,
 } from "../../scripts/ticket-owner.js";
+// The real fingerprint, never a re-implementation of it: the whole carry design turns on which
+// field this function reads, so arm G must ask the shipped one.
+import { fingerprint } from "../../scripts/audit-ledger.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SCRIPT = path.join(ROOT, "scripts", "ticket-owner.js");
@@ -314,9 +336,148 @@ async function run() {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 
+  // --- G: the unruled carry (slice 2) --------------------------------------------------------
+  //
+  // The kickoff calls this arm D; D/E/F were already taken by slice 1, so it ships as G. Same
+  // content, next free letter.
+
+  assert.strictEqual(UNRULED_WEEKS, 3,
+    "the declared rung: three distinct weekly filings is a standing carry, and a fixed constant can never disagree with itself across two reads");
+
+  // A filing, as the widened `owner:` read returns it: `ticketed`, with the week and the ticket.
+  const filing = (slug, week, over = {}) => ({
+    check_slug: `owner:${slug}`,
+    status: "ticketed",
+    ruling: null,
+    ruled_by: null,
+    ruled_at: null,
+    iso_week: week,
+    filed_backlog_id: "AGT-169",
+    ...over,
+  });
+  const WEEKS11 = ["2026-W39", "2026-W40", "2026-W41", "2026-W42", "2026-W43", "2026-W44",
+    "2026-W45", "2026-W46", "2026-W47", "2026-W48", "2026-W49"];
+  // The live shape: eleven weekly batches of the SAME slug, plus a second slug filed once, plus a
+  // slug the review actually ruled. Order is deliberately not chronological -- `since` is the
+  // smallest week, never the first row read.
+  const LIVE = [
+    ...[...WEEKS11].reverse().map(w => filing("verdict-missing", w)),
+    // 13 rows over 11 weeks live: two weeks carry a duplicate, and `weeks` counts WEEKS not rows.
+    filing("verdict-missing", "2026-W47"),
+    filing("verdict-missing", "2026-W49"),
+    filing("holding-aged", "2026-W40"),
+    filing("size-missing", "2026-W39", { status: "not-a-defect", ruling: "estimate hygiene", ruled_by: "devmanager" }),
+    filing("size-missing", "2026-W40"),
+    filing("size-missing", "2026-W41"),
+    filing("size-missing", "2026-W42"),
+  ];
+
+  // POSITIVE: eleven distinct weeks, every one unruled.
+  assert.deepStrictEqual(unruledCarry(LIVE, "verdict-missing"), { since: "2026-W39", weeks: 11, into: "AGT-169" },
+    "eleven weekly filings with no ruling is a standing carry, dated from the FIRST week and counted in WEEKS not rows");
+
+  // CONTROL 1 -- under the rung. One week is a filing, not a carry.
+  assert.strictEqual(unruledCarry(LIVE, "holding-aged"), null,
+    "one weekly filing is not a carry -- UNRULED_WEEKS is the rung and it is not met");
+  assert.strictEqual(unruledCarry([filing("x", "2026-W48"), filing("x", "2026-W49")], "x"), null,
+    "two weeks is a repeat; the rung fires at three");
+  assert.deepStrictEqual(
+    unruledCarry([filing("x", "2026-W47"), filing("x", "2026-W48"), filing("x", "2026-W49")], "x"),
+    { since: "2026-W47", weeks: 3, into: "AGT-169" }, "and AT three it fires");
+  assert.strictEqual(unruledCarry([filing("x", "2026-W49"), filing("x", "2026-W49"), filing("x", "2026-W49")], "x"), null,
+    "three rows in ONE week is one week -- a batch that double-filed must not look like a carry");
+
+  // CONTROL 2 -- THE RULED SLUG. `size-missing` carries three unruled weeks AND one `not-a-defect`.
+  // Without this control an implementation that only counted weeks would accuse a check the review
+  // already ruled, which is the one false accusation this fence must never make.
+  assert.strictEqual(unruledCarry(LIVE, "size-missing"), null,
+    "ONE not-a-defect anywhere in the history ends the carry, however many unruled weeks sit beside it");
+
+  // CONTROL 3 -- FAIL CLOSED, and closed here means SILENT: no suffix, so no fingerprint minted.
+  for (const bad of [null, undefined, "", 0, {}, "not-an-array", [null], [undefined], [{}], ["verdict-missing"]]) {
+    assert.strictEqual(unruledCarry(bad, "verdict-missing"), null,
+      `unreadable rulings (${JSON.stringify(bad)}) may never mint a carry suffix`);
+  }
+  assert.strictEqual(unruledCarry([], "verdict-missing"), null, "an empty read is not evidence of a carry");
+  assert.strictEqual(unruledCarry(LIVE, "quote-missing"), null, "a slug with no history at all has no carry");
+  assert.strictEqual(unruledCarry(LIVE, "verdict"), null,
+    "the slug match is exact on `owner:<slug>` -- a prefix of a real slug is not that slug");
+
+  // `into` is the ONE distinct ticket or nothing at all: "filed into two places" is not a fact
+  // this may assert, and neither is a null column read as a ticket id.
+  assert.strictEqual(unruledCarry(WEEKS11.slice(0, 3).map(w => filing("x", w, { filed_backlog_id: null })), "x").into,
+    "no ticket", "no ticket on the filings reads `no ticket`, never `null`");
+  assert.strictEqual(unruledCarry(
+    [filing("x", "2026-W47"), filing("x", "2026-W48", { filed_backlog_id: "AGT-700" }), filing("x", "2026-W49")], "x").into,
+    "no ticket", "two different tickets is not one ticket -- the fence declines to name either");
+
+  // THE BYTE-IDENTICAL CONTROL. Arm C's shipped literal, re-asserted with the key simply absent:
+  // agt-131's 24/45 arms and today's carried fingerprints depend on this exact object.
+  assert.deepStrictEqual(censusFindingFor({ slug: "delivered-unaccepted", count: 24, oldest: "2026-09-13T03:31:46Z" }), under,
+    "no `unruled` key -> byte-identical to the shipped shape, so every check on a failed-read night carries");
+  assert.deepStrictEqual(
+    censusFindingFor({ slug: "delivered-unaccepted", count: 24, oldest: "2026-09-13T03:31:46Z", unruled: null }), under,
+    "and a NULL carry is the same thing as no carry -- fail closed means byte-identical");
+
+  // THE SUFFIX, AFTER THE BAND and never instead of it: the live `verdict-missing` shape at 109 rows.
+  const carried = censusFindingFor({
+    slug: "verdict-missing", count: 109, oldest: "2026-09-13T03:31:46Z",
+    unruled: unruledCarry(LIVE, "verdict-missing"),
+  });
+  assert.strictEqual(carried.governing_fact,
+    "Ticket Owner check verdict-missing holds open judgment rows a capability must decide (past 100 open rows) (unruled since 2026-W39)",
+    "the band comes first and the carry after it -- the live 109-row shape, pinned as a literal");
+  assert.ok(!/\b11\b/.test(carried.governing_fact),
+    "the WEEK COUNT stays out of the governing fact, exactly as the row count does -- or the row re-raises weekly");
+  assert.strictEqual(carried.proposed_resolution,
+    "rule the rows or retire the check — 11 weekly filings into AGT-169 since 2026-W39, 0 rulings; a ticket is not a ruling",
+    "the two-way ruling the review needs rides in proposed_resolution, which sits outside fingerprint()");
+  assert.ok(carried.proposed_resolution.startsWith("rule the rows or retire the check"),
+    "it EXTENDS the shipped sentence rather than replacing it");
+  // A carry under the first band: the suffix is the whole addition, with no band in front of it.
+  assert.strictEqual(
+    censusFindingFor({ slug: "quote-missing", count: 3, oldest: "x", unruled: { since: "2026-W39", weeks: 11, into: "AGT-169" } }).governing_fact,
+    "Ticket Owner check quote-missing holds open judgment rows a capability must decide (unruled since 2026-W39)",
+    "under the first band a carried check gains the carry and nothing else");
+
+  // THE PAIR THAT MAKES THE WHOLE DESIGN TRUE. One new fingerprint per slug, ONCE -- not one a week.
+  const fp = unruled => fingerprint(censusFindingFor({
+    slug: "verdict-missing", count: 109, oldest: "2026-09-13T03:31:46Z", unruled,
+  }));
+  assert.strictEqual(fp({ since: "2026-W39", weeks: 11, into: "AGT-169" }),
+    fp({ since: "2026-W39", weeks: 12, into: "AGT-169" }),
+    "week 12 fingerprints EQUAL to week 11: the carry re-mints once per slug and then carries, never weekly");
+  assert.notStrictEqual(fp({ since: "2026-W39", weeks: 11, into: "AGT-169" }), fp(undefined),
+    "and it DOES mint once: a carried finding must not fingerprint the same as an uncarried one, or the review never sees it");
+  assert.notStrictEqual(fp({ since: "2026-W39", weeks: 11, into: "AGT-169" }),
+    fp({ since: "2026-W40", weeks: 11, into: "AGT-169" }),
+    "a different first week is a different carry");
+  assert.strictEqual(fp({ since: "2026-W39", weeks: 11, into: "AGT-169" }),
+    fp({ since: "2026-W39", weeks: 11, into: "no ticket" }),
+    "the ticket named rides outside the fingerprint too -- a re-file into a new ticket must not re-mint");
+
+  // AND THE READ ACTUALLY WIDENED. Arm E proved the soft failure; this proves the status predicate
+  // is gone: a stubbed `ticketed` row now SURVIVES readRulings and reaches unruledCarry. While the
+  // query still carried `&status=eq.not-a-defect`, every assertion above would pass on pure rows
+  // while the live census fed this function nothing but rulings and answered null forever.
+  const widened = await readRulings("https://example.invalid", "k",
+    async url => {
+      assert.ok(!/status=eq/.test(url), `the rulings read must not filter on status any more; got: ${url}`);
+      assert.match(url, /iso_week/, "and it must project iso_week, or there is nothing to count weeks from");
+      assert.match(url, /filed_backlog_id/, "and filed_backlog_id, or `into` cannot be named");
+      return { ok: true, status: 200, text: async () => JSON.stringify(LIVE) };
+    });
+  assert.strictEqual(widened.length, LIVE.length, "a widened read returns the ticketed rows too, not only the rulings");
+  assert.deepStrictEqual(unruledCarry(widened, "verdict-missing"), { since: "2026-W39", weeks: 11, into: "AGT-169" },
+    "and what comes back off the real read feeds the carry");
+  assert.deepStrictEqual([...retiredChecks(widened).keys()].sort(), [RETIRED, "size-missing"],
+    "while retiredChecks still filters not-a-defect ITSELF -- the widened read must not retire a ticketed check");
+
   process.stdout.write(
     `[AGT-169] ruler: ${Object.keys(RETIRED_CHECKS).length} standing retirement, a not-a-defect ruling retires a check live,` +
-    ` fence bands ${FENCE_BANDS.join("/")}, 3 prior rows cleared by retirement\n`);
+    ` fence bands ${FENCE_BANDS.join("/")}, 3 prior rows cleared by retirement;` +
+    ` carry: UNRULED_WEEKS ${UNRULED_WEEKS}, 11 unruled weekly filings since 2026-W39 named once,` +
+    ` weeks 11 and 12 fingerprint equal\n`);
 }
 
 selfRun(import.meta.url, run);

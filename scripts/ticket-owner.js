@@ -277,6 +277,20 @@ export const RETIRED_CHECKS = Object.freeze({
 // the exact fingerprints they already carry.
 export const FENCE_BANDS = Object.freeze([25, 50, 100, 200, 400]);
 
+// AGT-169 slice 2 -- THE OTHER HALF OF THE FENCE. The bands above re-raise a check when its
+// population GROWS. They say nothing about a check that never grew and was never ruled either: a
+// slug filed `ticketed` into this very ticket one week, and again the next, and again, for eleven
+// weeks (W39 -> W49, 128 rows, zero `not-a-defect`), reads to the weekly review as already handled
+// every single time. `retiredChecks()` honours a ruling and `audit-review.js` offers one; the path
+// has simply never been taken, because nothing on the review's own surface says the carry is a
+// carry.
+//
+// UNRULED_WEEKS is how many DISTINCT weekly filings make that a standing carry rather than a
+// recent one. Three: two consecutive weeks is a repeat, three is a pattern, and a fixed declared
+// constant can never disagree with itself across two reads (pattern:18) the way a quantile over
+// the live population would. Today ten of ten open checks are past it.
+export const UNRULED_WEEKS = 3;
+
 // AGT-166 slice 2, the Designer's call (ii): 25 rows a night, oldest first. A fixed declared
 // constant and not a measurement -- the batch size is what the judgment lane can read in one turn,
 // and the census still reports the WHOLE population every night so the drain's remaining depth is
@@ -499,6 +513,44 @@ export function bandFor(count) {
   let band = null;
   for (const b of FENCE_BANDS) if (count >= b) band = b;
   return band;
+}
+
+// unruledCarry(rulings, slug) -> {since, weeks, into} | null: is this check's own audit-ledger
+// history a standing UNRULED carry?
+//
+// `rulings` is the widened `owner:` read (every status, not just `not-a-defect`), `slug` is bare.
+// Non-null means: this check has been filed in at least UNRULED_WEEKS distinct ISO weeks and NOT
+// ONE of those filings carries a ruling. `since` is the earliest of those weeks, `weeks` how many
+// there are, `into` the ticket they were all filed against -- the one distinct non-null
+// `filed_backlog_id`, or `no ticket` when there is none or more than one, because "filed into two
+// places" is not a fact this may assert.
+//
+// FAIL CLOSED, and closed here means SILENT: a null, non-array or unreadable `rulings`, a slug with
+// no history, or a slug with ANY `not-a-defect` row answers null, and a null answer leaves
+// censusFindingFor's strings byte-identical to what shipped. A bad read can therefore never mint a
+// fingerprint, and a check that WAS ruled is never accused of being unruled.
+//
+// THE COUNT OF WEEKS IS NOT IN THE ANSWER'S `since`, on purpose. censusFindingFor appends `since`
+// -- which stops moving once the carry starts -- to `governing_fact`, and `weeks` -- which moves
+// every week -- only to `proposed_resolution`, which sits outside fingerprint(). One new finding
+// per slug, once, not one a week.
+//
+// Pure: no fetch, no clock, no disk.
+export function unruledCarry(rulings, slug) {
+  if (!Array.isArray(rulings)) return null;
+  const want = `owner:${slug}`;
+  const mine = rulings.filter(r => r && typeof r === "object" && r.check_slug === want);
+  if (!mine.length) return null;
+  // ONE ruling anywhere in the history ends the carry. The review ruled; the fence is not its judge.
+  if (mine.some(r => r.status === "not-a-defect")) return null;
+  const weeks = [...new Set(mine
+    .map(r => r.iso_week)
+    .filter(w => typeof w === "string" && w !== ""))].sort();
+  if (weeks.length < UNRULED_WEEKS) return null;
+  const into = [...new Set(mine
+    .map(r => r.filed_backlog_id)
+    .filter(t => typeof t === "string" && t !== ""))];
+  return { since: weeks[0], weeks: weeks.length, into: into.length === 1 ? into[0] : "no ticket" };
 }
 
 // selectRevalidationBatch(items, {now, carried}) -> {population, carried, batch}
@@ -1478,8 +1530,16 @@ async function readBoard(base, key, now) {
   return { items, matrix, verdicts, accepts, decisions, openCycles, kickoffs, ownerFindings, premises, ownerRulings, pickExclusions, needSources, epicProjects };
 }
 
-const RULINGS_QUERY = "audit_findings?select=check_slug,status,ruling,ruled_by,ruled_at" +
-  "&check_slug=like.owner:*&status=eq.not-a-defect&order=id";
+// AGT-169 slice 2 -- THE READ IS WIDENED, AND THE FILTER MOVES INTO THE CODE. It used to ask only
+// for `not-a-defect`, because retirement was the only question. The carry fence asks the opposite
+// question -- how many weeks has this check been filed WITHOUT a ruling -- which no `not-a-defect`
+// row can answer. So the status predicate is dropped here and `retiredChecks()` keeps filtering on
+// `status === "not-a-defect"` itself (it always did, at its own loop), which is why that function is
+// untouched by this change. `iso_week` and `filed_backlog_id` join the projection for `since` /
+// `weeks` / `into`. 128 rows today against PAGE_ROWS = 1000, and readRulings() below degrades to []
+// rather than guess if it ever fills that page.
+const RULINGS_QUERY = "audit_findings?select=check_slug,status,ruling,ruled_by,ruled_at,iso_week,filed_backlog_id" +
+  "&check_slug=like.owner:*&order=id";
 
 export async function readRulings(base, key, fetchImpl = fetch) {
   const soft = why => {
@@ -1554,20 +1614,33 @@ export function openJudgmentBySlug(prior, ledger, now) {
 // Below the first band there is NO suffix, byte for byte. That is not a micro-optimisation: it is
 // what lets the findings already ticketed against this very ticket keep their fingerprints and stay
 // carried rather than re-raising as duplicates on the night this ships.
-export function censusFindingFor({ slug, count, oldest }) {
+// AGT-169 slice 2 -- AND THE CARRY GETS NAMED, ALSO ONCE. `unruled` is unruledCarry()'s answer or
+// absent. Absent, every byte below is what shipped, so a check with no standing carry (and every
+// check at all, on any night the rulings read failed) keeps the fingerprint it already carries.
+// Present, the fact gains ` (unruled since <week>)` -- the FIRST week, which never moves again, and
+// deliberately NO count, so the slug mints exactly one new fingerprint the night this ships and
+// then carries it for as long as the carry lasts. The moving number -- how many weekly filings, and
+// which ticket they went into -- rides in `proposed_resolution`, which fingerprint() does not read,
+// so the review gets the live arithmetic without a new row every week.
+export function censusFindingFor({ slug, count, oldest, unruled }) {
   const band = bandFor(count);
   return {
     kind: "other",
     check_slug: `owner:${slug}`,
     locations: [{ location: `ticket_owner_findings:${slug}`, text: `${count} open rows, oldest first_seen ${oldest}` }],
     governing_fact: `Ticket Owner check ${slug} holds open judgment rows a capability must decide`
-      + (band === null ? "" : ` (past ${band} open rows)`),
+      + (band === null ? "" : ` (past ${band} open rows)`)
+      + (unruled ? ` (unruled since ${unruled.since})` : ""),
     confidence: "high",
-    proposed_resolution: "rule the rows or retire the check",
+    proposed_resolution: "rule the rows or retire the check"
+      + (unruled
+        ? ` — ${unruled.weeks} weekly filings into ${unruled.into} since ${unruled.since}, 0 rulings;`
+          + " a ticket is not a ruling"
+        : ""),
   };
 }
 
-// applyPlan(base, key, plan, {cycleId, sessionName, now, prior}) -> {decision, expires_at, fixed,
+// applyPlan(base, key, plan, {cycleId, sessionName, now, prior, rulings}) -> {decision, expires_at, fixed,
 // inserted, reseen, cleared, raised}
 //
 // The five steps, in this order and no other. The ORDER is the safety property: the decision row
@@ -1579,7 +1652,7 @@ export function censusFindingFor({ slug, count, oldest }) {
 // ck_decision_attribution takes exactly one of cycle_id / session_name: the nightly run is a
 // cycle, the regression fixture is a session. Passing both (or neither) is a programming error and
 // throws before a single request leaves the process.
-export async function applyPlan(base, key, plan, { cycleId, sessionName, now, judged, prior } = {}) {
+export async function applyPlan(base, key, plan, { cycleId, sessionName, now, judged, prior, rulings } = {}) {
   if ((cycleId == null) === (sessionName == null)) {
     throw new Error("applyPlan: pass exactly one of cycleId / sessionName — every write is attributed to one or the other");
   }
@@ -1780,7 +1853,13 @@ export async function applyPlan(base, key, plan, { cycleId, sessionName, now, ju
   // tonight -- a wrong number in a permanent, un-deletable row.
   let raised = 0;
   if (prior !== undefined) {
-    const findings = openJudgmentBySlug(prior, plan.ledger, now).map(censusFindingFor);
+    // AGT-169 slice 2: every raised finding is asked whether its own slug is a standing unruled
+    // carry, over the same widened `owner:` read retiredChecks() sees. `rulings` undefined -- a
+    // caller that never read them, or a read that softly failed -- answers null for every slug and
+    // the findings are byte-identical to what shipped, which is the fail-closed direction: a missing
+    // read may never mint a fingerprint.
+    const findings = openJudgmentBySlug(prior, plan.ledger, now)
+      .map(f => censusFindingFor({ ...f, unruled: unruledCarry(rulings, f.slug) }));
     if (findings.length) {
       const ingest = await ingestFindings({
         findings,
@@ -1952,6 +2031,10 @@ async function judgePassOne({ nightly, cycleId, stateFile }) {
     census: out,
     prior,
     items: (board.items ?? []).map(i => ({ id: i.id, backlog_id: i.backlog_id })),
+    // AGT-169 slice 2: the `owner:` rulings ride in the state for the same reason `prior` does --
+    // pass two raises the census findings and nothing is re-read, so a carry suffix computed from a
+    // SECOND read could disagree with pass one's census and mint a second fingerprint for one slug.
+    rulings: board.ownerRulings ?? [],
   };
   try {
     fs.mkdirSync(path.dirname(stateFile), { recursive: true });
@@ -2045,7 +2128,7 @@ async function judgePassTwo({ argv, nightly, cycleId, answerArg, stateFile, dryR
     loggedId = null;
   }
 
-  const applied = await applyPlan(base, key, plan, { cycleId, now: state.now, judged, prior: state.prior });
+  const applied = await applyPlan(base, key, plan, { cycleId, now: state.now, judged, prior: state.prior, rulings: state.rulings });
 
   const out = {
     measured_at: state.now,
@@ -2257,7 +2340,7 @@ async function main() {
     } catch (e) {
       fail(e.message);
     }
-    applied = await applyPlan(base, key, plan, { cycleId, now, prior });
+    applied = await applyPlan(base, key, plan, { cycleId, now, prior, rulings: board.ownerRulings });
     out.apply = applied;
 
     // Last, and only after the plan landed: the run records ITSELF. Writing the cycle row before
