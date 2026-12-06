@@ -170,3 +170,4 @@ These are the always-on rules. Statements only — the *procedures* they imply l
 | Architecture/scope not settled — run a discovery session (decisions + constraints, no kickoff doc) | `.claude/skills/discovery/SKILL.md` |
 | Session lost its frame (wrong architecture / going in circles / after a compaction) — inventory before proposing | `.claude/skills/reframe/SKILL.md` |
 | Surprise mid-session dependency ("can't do X until Y") — classify before investigating | `docs/runbooks/triage.md` |
+| John asks for the morning report, last night's run report or the queue — run it, paste its output whole, then comment | `node scripts/morning-report.js` |
